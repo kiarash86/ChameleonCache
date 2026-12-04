@@ -22,5 +22,7 @@ public:
     [[nodiscard]] virtual std::size_t capacity() const = 0;
     [[nodiscard]] virtual const CacheStats& stats() const = 0;
     [[nodiscard]] virtual PolicyType policy() const = 0;
+
+    [[nodiscard]] bool empty() const { return size() == 0; }
 };
 } // namespace cham::core
