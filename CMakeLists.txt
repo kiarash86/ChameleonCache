@@ -42,4 +42,8 @@ if(CHAM_BUILD_TESTS)
     )
     target_link_libraries(cham_fifo_tests PRIVATE cham_core)
     add_test(NAME cham_fifo_tests COMMAND cham_fifo_tests)
+
+    add_executable(cham_lru_tests tests/core/lru_cache_test.cpp)
+    target_link_libraries(cham_lru_tests PRIVATE cham_core)
+    add_test(NAME cham_lru_tests COMMAND cham_lru_tests)
 endif()
