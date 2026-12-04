@@ -30,5 +30,10 @@ target_link_libraries(chameleon PRIVATE cham_cli)
 
 if(CHAM_BUILD_TESTS)
     enable_testing()
-    message(STATUS "Test targets will be added with the Catch2 test scaffold.")
+
+    add_executable(cham_core_tests
+        tests/core/doubly_linked_list_test.cpp
+    )
+    target_link_libraries(cham_core_tests PRIVATE cham_core)
+    add_test(NAME cham_core_tests COMMAND cham_core_tests)
 endif()
