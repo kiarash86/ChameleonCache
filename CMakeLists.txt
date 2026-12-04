@@ -31,19 +31,16 @@ target_link_libraries(chameleon PRIVATE cham_cli)
 if(CHAM_BUILD_TESTS)
     enable_testing()
 
-    add_executable(cham_core_tests
-        tests/core/doubly_linked_list_test.cpp
-    )
-    target_link_libraries(cham_core_tests PRIVATE cham_core)
-    add_test(NAME cham_core_tests COMMAND cham_core_tests)
+    # NDEBUG-safe: tests use CHECK() from tests/helpers/check.hpp, not assert().
+    function(cham_add_test name source)
+        add_executable(${name} ${source})
+        target_link_libraries(${name} PRIVATE cham_core)
+        target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+        add_test(NAME ${name} COMMAND ${name})
+    endfunction()
 
-    add_executable(cham_fifo_tests
-        tests/core/fifo_cache_test.cpp
-    )
-    target_link_libraries(cham_fifo_tests PRIVATE cham_core)
-    add_test(NAME cham_fifo_tests COMMAND cham_fifo_tests)
-
-    add_executable(cham_lru_tests tests/core/lru_cache_test.cpp)
-    target_link_libraries(cham_lru_tests PRIVATE cham_core)
-    add_test(NAME cham_lru_tests COMMAND cham_lru_tests)
+    cham_add_test(cham_dll_tests   tests/core/doubly_linked_list_test.cpp)
+    cham_add_test(cham_fifo_tests  tests/core/fifo_cache_test.cpp)
+    cham_add_test(cham_lru_tests   tests/core/lru_cache_test.cpp)
+    cham_add_test(cham_model_tests tests/core/cache_model_test.cpp)
 endif()

@@ -16,7 +16,9 @@ protected:
     using List = DoublyLinkedList<std::string, std::string>;
     using Node = typename List::Node;
 
-    explicit ListBackedCache(std::size_t capacity) : capacity_(capacity) {}
+    explicit ListBackedCache(std::size_t capacity) : capacity_(capacity) {
+        if (capacity == 0) throw std::invalid_argument("cache capacity must be positive");
+    }
     virtual void onHit(Node* node) = 0;
     virtual void onUpdate(Node* node) { (void)node; }
 
@@ -35,7 +37,6 @@ public:
     }
 
     [[nodiscard]] PutResult put(const std::string& key, const std::string& value) override {
-        if (capacity_ == 0) return {};
         const auto found = index_.find(key);
         if (found != index_.end()) {
             found->second->value = value;
