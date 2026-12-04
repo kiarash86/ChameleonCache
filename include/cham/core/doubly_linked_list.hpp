@@ -1,183 +1,105 @@
 #pragma once
-
 #include <cstddef>
-#include <optional>
-#include <stdexcept>
 #include <utility>
 
 namespace cham::core {
 
-// An owning doubly linked list. Node pointers remain stable until that node is erased.
-template <typename T>
+// Owning doubly-linked list with two sentinel nodes. Real node addresses stay stable
+// until erase/clear; copying and moving are disabled to keep ownership unambiguous.
+template <typename K, typename V>
 class DoublyLinkedList {
 public:
     struct Node {
-        T value;
+        K key{};
+        V value{};
         Node* prev = nullptr;
         Node* next = nullptr;
-
+        bool sentinel = false;
     private:
-        friend class DoublyLinkedList<T>;
-        const DoublyLinkedList<T>* owner = nullptr;
-
-        template <typename U>
-        explicit Node(U&& item) : value(std::forward<U>(item)) {}
+        friend class DoublyLinkedList<K, V>;
+        const DoublyLinkedList<K, V>* owner = nullptr;
+        Node() : sentinel(true) {}
+        Node(const K& k, const V& v) : key(k), value(v) {}
     };
 
-    DoublyLinkedList() = default;
+    DoublyLinkedList() {
+        head_.next = &tail_;
+        tail_.prev = &head_;
+        head_.owner = tail_.owner = this;
+    }
     ~DoublyLinkedList() { clear(); }
-
     DoublyLinkedList(const DoublyLinkedList&) = delete;
     DoublyLinkedList& operator=(const DoublyLinkedList&) = delete;
     DoublyLinkedList(DoublyLinkedList&&) = delete;
     DoublyLinkedList& operator=(DoublyLinkedList&&) = delete;
 
-    [[nodiscard]] bool empty() const noexcept { return size_ == 0; }
     [[nodiscard]] std::size_t size() const noexcept { return size_; }
+    [[nodiscard]] bool empty() const noexcept { return size_ == 0; }
 
-    template <typename U>
-    Node* push_front(U&& value) {
-        Node* node = new Node(std::forward<U>(value));
-        node->owner = this;
-        node->next = head_;
-        if (head_ != nullptr) {
-            head_->prev = node;
-        } else {
-            tail_ = node;
-        }
-        head_ = node;
-        ++size_;
-        return node;
+    Node* pushFront(const K& key, const V& value) {
+        return insertBetween(key, value, &head_, head_.next);
     }
-
-    template <typename U>
-    Node* push_back(U&& value) {
-        Node* node = new Node(std::forward<U>(value));
-        node->owner = this;
-        node->prev = tail_;
-        if (tail_ != nullptr) {
-            tail_->next = node;
-        } else {
-            head_ = node;
-        }
-        tail_ = node;
-        ++size_;
-        return node;
+    Node* pushBack(const K& key, const V& value) {
+        return insertBetween(key, value, tail_.prev, &tail_);
     }
-
-    bool erase(Node* node) noexcept {
-        if (node == nullptr || node->owner != this) {
-            return false;
-        }
-
-        if (node->prev != nullptr) {
-            node->prev->next = node->next;
-        } else {
-            head_ = node->next;
-        }
-
-        if (node->next != nullptr) {
-            node->next->prev = node->prev;
-        } else {
-            tail_ = node->prev;
-        }
-
+    void erase(Node* node) noexcept {
+        if (!ownsRealNode(node)) return;
+        node->prev->next = node->next;
+        node->next->prev = node->prev;
         node->owner = nullptr;
         delete node;
         --size_;
-        return true;
     }
-
-    bool move_to_front(Node* node) noexcept {
-        if (node == nullptr || node->owner != this) {
-            return false;
-        }
-        if (node == head_) {
-            return true;
-        }
-
-        if (node->prev != nullptr) {
-            node->prev->next = node->next;
-        }
-        if (node->next != nullptr) {
-            node->next->prev = node->prev;
-        } else {
-            tail_ = node->prev;
-        }
-
-        node->prev = nullptr;
-        node->next = head_;
-        head_->prev = node;
-        head_ = node;
-        return true;
+    void moveToFront(Node* node) noexcept {
+        if (!ownsRealNode(node) || node == head_.next) return;
+        node->prev->next = node->next;
+        node->next->prev = node->prev;
+        node->prev = &head_;
+        node->next = head_.next;
+        head_.next->prev = node;
+        head_.next = node;
     }
-
-    std::optional<T> pop_front() {
-        if (head_ == nullptr) {
-            return std::nullopt;
-        }
-        T value = std::move(head_->value);
-        erase(head_);
-        return value;
-    }
-
-    std::optional<T> pop_back() {
-        if (tail_ == nullptr) {
-            return std::nullopt;
-        }
-        T value = std::move(tail_->value);
-        erase(tail_);
-        return value;
-    }
-
-    T& front() {
-        if (head_ == nullptr) {
-            throw std::out_of_range("DoublyLinkedList::front on empty list");
-        }
-        return head_->value;
-    }
-
-    const T& front() const {
-        if (head_ == nullptr) {
-            throw std::out_of_range("DoublyLinkedList::front on empty list");
-        }
-        return head_->value;
-    }
-
-    T& back() {
-        if (tail_ == nullptr) {
-            throw std::out_of_range("DoublyLinkedList::back on empty list");
-        }
-        return tail_->value;
-    }
-
-    const T& back() const {
-        if (tail_ == nullptr) {
-            throw std::out_of_range("DoublyLinkedList::back on empty list");
-        }
-        return tail_->value;
-    }
-
-    Node* head() noexcept { return head_; }
-    const Node* head() const noexcept { return head_; }
-    Node* tail() noexcept { return tail_; }
-    const Node* tail() const noexcept { return tail_; }
+    [[nodiscard]] Node* front() noexcept { return empty() ? nullptr : head_.next; }
+    [[nodiscard]] const Node* front() const noexcept { return empty() ? nullptr : head_.next; }
+    [[nodiscard]] Node* back() noexcept { return empty() ? nullptr : tail_.prev; }
+    [[nodiscard]] const Node* back() const noexcept { return empty() ? nullptr : tail_.prev; }
 
     void clear() noexcept {
-        while (head_ != nullptr) {
-            Node* next = head_->next;
-            head_->owner = nullptr;
-            delete head_;
-            head_ = next;
+        Node* current = head_.next;
+        while (current != &tail_) {
+            Node* next = current->next;
+            current->owner = nullptr;
+            delete current;
+            current = next;
         }
-        tail_ = nullptr;
+        head_.next = &tail_;
+        tail_.prev = &head_;
         size_ = 0;
     }
 
-private:
-    Node* head_ = nullptr;
-    Node* tail_ = nullptr;
-    std::size_t size_ = 0;
-};
+    template <typename F>
+    void forEach(F&& function) const {
+        for (const Node* node = head_.next; node != &tail_; node = node->next)
+            function(*node);
+    }
 
-}  // namespace cham::core
+private:
+    Node head_{};
+    Node tail_{};
+    std::size_t size_ = 0;
+
+    Node* insertBetween(const K& key, const V& value, Node* before, Node* after) {
+        Node* node = new Node(key, value);
+        node->owner = this;
+        node->prev = before;
+        node->next = after;
+        before->next = node;
+        after->prev = node;
+        ++size_;
+        return node;
+    }
+    [[nodiscard]] bool ownsRealNode(const Node* node) const noexcept {
+        return node != nullptr && !node->sentinel && node->owner == this;
+    }
+};
+} // namespace cham::core
