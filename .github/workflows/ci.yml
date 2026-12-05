@@ -12,6 +12,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Configure
-        run: cmake -S . -B build -DCHAM_BUILD_TESTS=OFF
+        run: cmake -S . -B build -DCHAM_BUILD_TESTS=ON -DCHAM_SANITIZE=ON
       - name: Build
         run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
