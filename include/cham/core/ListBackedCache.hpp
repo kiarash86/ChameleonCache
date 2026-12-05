@@ -80,6 +80,22 @@ public:
     [[nodiscard]] std::size_t capacity() const override { return capacity_; }
     [[nodiscard]] const CacheStats& stats() const override { return stats_; }
 
+    // Replaces the contents with `newestFirst` (front = newest/MRU, same order as
+    // snapshot()) and `stats`. Used to switch policies without losing state.
+    void restore(const std::vector<Entry>& newestFirst, const CacheStats& stats) {
+        if (newestFirst.size() > capacity_)
+            throw std::invalid_argument("restore: more entries than capacity");
+        clear();
+        for (const auto& entry : newestFirst) {
+            if (index_.count(entry.key) != 0) {
+                clear();
+                throw std::invalid_argument("restore: duplicate key");
+            }
+            index_.emplace(entry.key, list_.pushBack(entry.key, entry.value));
+        }
+        stats_ = stats;
+    }
+
     [[nodiscard]] bool checkInvariants() const {
         if (index_.size() != list_.size() || index_.size() > capacity_) return false;
         bool valid = true;

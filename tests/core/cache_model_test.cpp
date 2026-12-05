@@ -90,12 +90,20 @@ void runOne(PolicyType policy, std::size_t capacity, std::uint32_t seed, int ops
             case 8:  // REMOVE
                 CHECK(cache->remove(key) == model.remove(key));
                 break;
-            default:  // rare CLEAR
-                if (rng() % 8 == 0) { cache->clear(); model = Model{policy, capacity, {}}; }
+            default:  // rare CLEAR or policy switch (state and stats must survive a switch)
+                if (rng() % 2 == 0) {
+                    cache->clear(); model = Model{model.policy, capacity, {}};
+                } else {
+                    const PolicyType next =
+                        model.policy == PolicyType::FIFO ? PolicyType::LRU : PolicyType::FIFO;
+                    cache = CacheFactory::convert(*cache, next);
+                    model.policy = next;
+                }
                 break;
         }
         compare(*cache, model);
-        if (policy == PolicyType::FIFO)
+        CHECK(cache->policy() == model.policy);
+        if (model.policy == PolicyType::FIFO)
             CHECK(static_cast<FifoCache&>(*cache).checkInvariants());
         else
             CHECK(static_cast<LruCache&>(*cache).checkInvariants());

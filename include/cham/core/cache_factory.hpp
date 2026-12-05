@@ -16,5 +16,13 @@ public:
         }
         throw std::invalid_argument("Unknown cache policy");
     }
+
+    // Builds a cache with policy `target` holding the same entries (same order),
+    // capacity and statistics as `source`. Only FIFO and LRU are valid targets.
+    [[nodiscard]] static std::unique_ptr<ICache> convert(const ICache& source, PolicyType target) {
+        auto result = create(target, source.capacity());  // throws for ADAPTIVE
+        static_cast<ListBackedCache&>(*result).restore(source.snapshot(), source.stats());
+        return result;
+    }
 };
 } // namespace cham::core
