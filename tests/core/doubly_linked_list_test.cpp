@@ -74,7 +74,57 @@ static void forEachOrder() {
     CHECK(order == "ZAB");
 }
 
+static std::string order(const List& list) {
+    std::string s;
+    list.forEach([&](const List::Node& n) { s += n.key; });
+    return s;
+}
+
+static void adoptToFrontMovesNodeWithoutCopy() {
+    List from, to;
+    auto* a = from.pushBack("A", "1");
+    auto* b = from.pushBack("B", "2");
+    from.pushBack("C", "3");
+    to.pushBack("X", "9");
+    to.adoptToFront(from, b);
+    CHECK(order(from) == "AC" && order(to) == "BX");
+    CHECK(from.size() == 2 && to.size() == 2);
+    CHECK(to.front() == b && b->value == "2");        // same node, same address, same data
+    CHECK(b->prev != nullptr && b->next != nullptr);
+    from.erase(b);                                     // no longer owned by `from`: ignored
+    CHECK(from.size() == 2 && to.size() == 2);
+    to.erase(b);                                       // now owned by `to`
+    CHECK(order(to) == "X" && to.size() == 1);
+    to.adoptToFront(from, a);
+    CHECK(order(to) == "AX" && order(from) == "C");
+}
+
+static void adoptToFrontEdgeCases() {
+    List from, to;
+    auto* only = from.pushFront("A", "1");
+    to.adoptToFront(from, only);                       // into an empty list, emptying the source
+    CHECK(from.empty() && from.front() == nullptr && from.back() == nullptr);
+    CHECK(to.size() == 1 && to.front() == only && to.back() == only);
+    from.pushBack("B", "2");                           // both lists stay usable
+    CHECK(order(from) == "B" && order(to) == "A");
+
+    to.adoptToFront(to, only);                         // same list: behaves like moveToFront
+    CHECK(order(to) == "A" && to.size() == 1);
+    to.pushBack("C", "3");
+    to.adoptToFront(to, to.back());
+    CHECK(order(to) == "CA");
+
+    List third;
+    auto* foreign = third.pushFront("Z", "0");
+    to.adoptToFront(from, foreign);                    // not owned by `from`: ignored
+    CHECK(third.size() == 1 && to.size() == 2 && from.size() == 1);
+    to.adoptToFront(from, nullptr);                    // null: ignored
+    CHECK(to.size() == 2);
+}
+
 int main() {
+    adoptToFrontMovesNodeWithoutCopy();
+    adoptToFrontEdgeCases();
     emptyList();
     pushAndOrder();
     singleElement();

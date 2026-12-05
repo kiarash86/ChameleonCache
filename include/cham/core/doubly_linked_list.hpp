@@ -59,6 +59,21 @@ public:
         head_.next->prev = node;
         head_.next = node;
     }
+    // Moves `node` from `from` to the front of this list in O(1). The node is not copied:
+    // its address stays valid. Ignored if `from` does not own `node`.
+    void adoptToFront(DoublyLinkedList& from, Node* node) noexcept {
+        if (&from == this) { moveToFront(node); return; }
+        if (!from.ownsRealNode(node)) return;
+        node->prev->next = node->next;
+        node->next->prev = node->prev;
+        --from.size_;
+        node->owner = this;
+        node->prev = &head_;
+        node->next = head_.next;
+        head_.next->prev = node;
+        head_.next = node;
+        ++size_;
+    }
     [[nodiscard]] Node* front() noexcept { return empty() ? nullptr : head_.next; }
     [[nodiscard]] const Node* front() const noexcept { return empty() ? nullptr : head_.next; }
     [[nodiscard]] Node* back() noexcept { return empty() ? nullptr : tail_.prev; }
