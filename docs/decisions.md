@@ -12,5 +12,15 @@ Initial decisions (to be confirmed by all team members):
 8. Workload files use one request per line: GET key, PUT key value, REMOVE key.
 9. Adaptive defaults: W=100, E=25, initial policy FIFO.
 10. Random workload generation uses an explicit std::mt19937_64 seed.
+11. LFU (bonus): a new entry starts with frequency 1; only a successful GET increases it.
+    PUT on an existing key changes the value and counts as a use for recency, but does
+    not change the frequency.
+12. LFU eviction removes the lowest-frequency entry; ties go to the least recently used.
+    REMOVE drops the entry together with its frequency and is not an eviction.
+13. LFU snapshot order is hottest first, so the last element is the next eviction victim.
+14. Policy conversion (`CacheFactory::convert`): FIFO/LRU -> LFU gives every entry
+    frequency 1 and keeps the order; LFU -> FIFO/LRU keeps the snapshot order and drops
+    frequencies; LFU -> LFU keeps frequencies. Statistics are always preserved.
+15. The adaptive policy (FIFO vs LRU) does not include LFU.
 
 Review and approve these decisions during the team's interface-design session.

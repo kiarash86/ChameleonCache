@@ -20,6 +20,10 @@ double nsPerOp(Clock::time_point a, Clock::time_point b, std::size_t ops) {
     return std::chrono::duration<double, std::nano>(b - a).count() / static_cast<double>(ops);
 }
 
+const char* name(PolicyType p) {
+    return p == PolicyType::FIFO ? "FIFO" : p == PolicyType::LRU ? "LRU" : "LFU";
+}
+
 struct Result { double get = 1e18, update = 1e18, evict = 1e18, remove = 1e18; };
 
 Result runOnce(PolicyType policy, std::size_t n) {
@@ -58,7 +62,7 @@ Result runOnce(PolicyType policy, std::size_t n) {
 
 int main() {
     std::printf("%-6s %9s | %9s %9s %9s %9s   (ns/op, best of %d)\n", "policy", "n", "GET hit", "PUT upd", "PUT evict", "REMOVE", kRepeats);
-    for (const auto policy : {PolicyType::FIFO, PolicyType::LRU}) {
+    for (const auto policy : {PolicyType::FIFO, PolicyType::LRU, PolicyType::LFU}) {
         for (const std::size_t n : {1000u, 10000u, 100000u, 1000000u}) {
             Result best;
             for (int i = 0; i < kRepeats; ++i) {
@@ -68,7 +72,7 @@ int main() {
                 best.evict = std::min(best.evict, r.evict);
                 best.remove = std::min(best.remove, r.remove);
             }
-            std::printf("%-6s %9zu | %9.1f %9.1f %9.1f %9.1f\n", policy == PolicyType::FIFO ? "FIFO" : "LRU", n,
+            std::printf("%-6s %9zu | %9.1f %9.1f %9.1f %9.1f\n", name(policy), n,
                         best.get, best.update, best.evict, best.remove);
         }
     }
