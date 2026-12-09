@@ -7,12 +7,19 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(CHAM_SANITIZE "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(CHAM_BUILD_TESTS "Build automated tests" ON)
+option(CHAM_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 
 add_library(cham_options INTERFACE)
-target_compile_options(cham_options INTERFACE $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic>)
-if(CHAM_SANITIZE AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(cham_options INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer)
-    target_link_options(cham_options INTERFACE -fsanitize=address,undefined)
+# MATCHES also covers AppleClang, whose compiler id is "AppleClang", not "Clang".
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(cham_options INTERFACE -Wall -Wextra -Wpedantic)
+    if(CHAM_WARNINGS_AS_ERRORS)
+        target_compile_options(cham_options INTERFACE -Werror)
+    endif()
+    if(CHAM_SANITIZE)
+        target_compile_options(cham_options INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(cham_options INTERFACE -fsanitize=address,undefined)
+    endif()
 endif()
 
 add_library(cham_core INTERFACE)
@@ -30,17 +37,5 @@ target_link_libraries(chameleon PRIVATE cham_cli)
 
 if(CHAM_BUILD_TESTS)
     enable_testing()
-
-    # NDEBUG-safe: tests use CHECK() from tests/helpers/check.hpp, not assert().
-    function(cham_add_test name source)
-        add_executable(${name} ${source})
-        target_link_libraries(${name} PRIVATE cham_core)
-        target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
-        add_test(NAME ${name} COMMAND ${name})
-    endfunction()
-
-    cham_add_test(cham_dll_tests   tests/core/doubly_linked_list_test.cpp)
-    cham_add_test(cham_fifo_tests  tests/core/fifo_cache_test.cpp)
-    cham_add_test(cham_lru_tests   tests/core/lru_cache_test.cpp)
-    cham_add_test(cham_model_tests tests/core/cache_model_test.cpp)
+    add_subdirectory(tests)
 endif()

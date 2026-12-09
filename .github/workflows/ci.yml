@@ -8,10 +8,23 @@ on:
 
 jobs:
   build:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Debug + sanitizers: catches memory errors and undefined behaviour.
+          - name: debug-sanitizers
+            cmake_args: -DCMAKE_BUILD_TYPE=Debug -DCHAM_SANITIZE=ON
+          # Release: assert() is compiled out, so this catches code that only works with asserts.
+          - name: release
+            cmake_args: -DCMAKE_BUILD_TYPE=Release
     steps:
       - uses: actions/checkout@v4
       - name: Configure
-        run: cmake -S . -B build -DCHAM_BUILD_TESTS=OFF
+        run: cmake -S . -B build -DCHAM_BUILD_TESTS=ON ${{ matrix.cmake_args }}
       - name: Build
         run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure

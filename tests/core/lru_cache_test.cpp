@@ -12,7 +12,7 @@ static std::string order(const LruCache& c) {  // MRU -> LRU
 // Spec example: capacity 3, put A,B,C, get A, put D  ->  B is evicted, A,C,D remain.
 static void specExample() {
     LruCache c(3);
-    (void)c.put("A", "1"); (void)c.put("B", "2"); (void)c.put("C", "3");
+    c.put("A", "1"); c.put("B", "2"); c.put("C", "3");
     CHECK(c.get("A").value() == "1");
     const auto r = c.put("D", "4");
     CHECK(r.inserted && r.evictedKey.value() == "B");
@@ -22,7 +22,7 @@ static void specExample() {
 
 static void missDoesNotChangeOrder() {
     LruCache c(3);
-    (void)c.put("A", "1"); (void)c.put("B", "2"); (void)c.put("C", "3");
+    c.put("A", "1"); c.put("B", "2"); c.put("C", "3");
     CHECK(order(c) == "CBA");
     CHECK(!c.get("Z"));
     CHECK(order(c) == "CBA");
@@ -31,7 +31,7 @@ static void missDoesNotChangeOrder() {
 
 static void putOnExistingMovesToMru() {
     LruCache c(3);
-    (void)c.put("A", "1"); (void)c.put("B", "2"); (void)c.put("C", "3");
+    c.put("A", "1"); c.put("B", "2"); c.put("C", "3");
     const auto r = c.put("A", "new");
     CHECK(!r.inserted && !r.evictedKey.has_value());
     CHECK(c.size() == 3 && c.stats().evictions == 0);
@@ -42,16 +42,16 @@ static void putOnExistingMovesToMru() {
 
 static void hitOnMruIsStable() {
     LruCache c(2);
-    (void)c.put("A", "1"); (void)c.put("B", "2");
-    (void)c.get("B"); (void)c.get("B");
+    c.put("A", "1"); c.put("B", "2");
+    c.get("B"); c.get("B");
     CHECK(order(c) == "BA" && c.checkInvariants());
 }
 
 static void evictionOrderFollowsRecency() {
     LruCache c(3);
-    (void)c.put("A", "1"); (void)c.put("B", "2"); (void)c.put("C", "3");
-    (void)c.get("A");  // MRU..LRU = A C B
-    (void)c.get("B");  // MRU..LRU = B A C
+    c.put("A", "1"); c.put("B", "2"); c.put("C", "3");
+    c.get("A");  // MRU..LRU = A C B
+    c.get("B");  // MRU..LRU = B A C
     CHECK(c.put("D", "4").evictedKey.value() == "C");
     CHECK(c.put("E", "5").evictedKey.value() == "A");
     CHECK(c.put("F", "6").evictedKey.value() == "B");
@@ -60,18 +60,18 @@ static void evictionOrderFollowsRecency() {
 
 static void removeAndReinsert() {
     LruCache c(3);
-    (void)c.put("A", "1"); (void)c.put("B", "2"); (void)c.put("C", "3");
+    c.put("A", "1"); c.put("B", "2"); c.put("C", "3");
     CHECK(c.remove("B") && !c.remove("B"));
     CHECK(order(c) == "CA" && c.size() == 2 && c.checkInvariants());
     CHECK(c.stats().evictions == 0);
-    (void)c.put("B", "x");
+    c.put("B", "x");
     CHECK(order(c) == "BCA");
     CHECK(c.put("D", "4").evictedKey.value() == "A");  // full again -> LRU (A) goes
 }
 
 static void capacityOne() {
     LruCache c(1);
-    (void)c.put("x", "1");
+    c.put("x", "1");
     CHECK(c.get("x").has_value());
     CHECK(!c.get("z"));
     CHECK(c.stats().hits == 1 && c.stats().misses == 1);
@@ -81,8 +81,8 @@ static void capacityOne() {
 
 static void clearResetsEverything() {
     LruCache c(2);
-    (void)c.put("A", "1"); (void)c.put("B", "2"); (void)c.put("C", "3");
-    (void)c.get("C"); (void)c.get("zzz");
+    c.put("A", "1"); c.put("B", "2"); c.put("C", "3");
+    c.get("C"); c.get("zzz");
     c.clear();
     CHECK(c.empty() && c.capacity() == 2 && c.snapshot().empty());
     CHECK(c.stats().hits == 0 && c.stats().misses == 0 && c.stats().evictions == 0);
