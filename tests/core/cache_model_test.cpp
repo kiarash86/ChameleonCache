@@ -4,6 +4,7 @@
 #include "cham/core/fifo_cache.hpp"
 #include "cham/core/lru_cache.hpp"
 #include "helpers/check.hpp"
+#include "helpers/strings.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <random>
@@ -67,13 +68,14 @@ void compare(const ICache& real, const Model& m) {
     CHECK(real.stats().evictions == m.evictions);
 }
 
-void runOne(PolicyType policy, std::size_t capacity, std::uint32_t seed, int ops, int keySpace) {
+void runOne(PolicyType policy, std::size_t capacity, std::uint32_t seed, int ops,
+            std::size_t keySpace) {
     auto cache = CacheFactory::create(policy, capacity);
     Model model{policy, capacity, {}};
     std::mt19937 rng(seed);
     for (int i = 0; i < ops; ++i) {
-        const std::string key(1, static_cast<char>('a' + rng() % keySpace));
-        const std::string val = std::to_string(rng() % 1000);
+        const std::string key = cham::test::keyOf(rng() % keySpace);
+        const std::string val = cham::test::valueOf(rng());
         switch (rng() % 10) {
             case 0: case 1: case 2: case 3: {  // GET
                 const auto a = cache->get(key);
@@ -103,10 +105,7 @@ void runOne(PolicyType policy, std::size_t capacity, std::uint32_t seed, int ops
         }
         compare(*cache, model);
         CHECK(cache->policy() == model.policy);
-        if (model.policy == PolicyType::FIFO)
-            CHECK(static_cast<FifoCache&>(*cache).checkInvariants());
-        else
-            CHECK(static_cast<LruCache&>(*cache).checkInvariants());
+        CHECK(dynamic_cast<ListBackedCache&>(*cache).checkInvariants());
     }
 }
 } // namespace
@@ -116,6 +115,11 @@ int main() {
         for (std::size_t cap : {1u, 2u, 3u, 5u, 8u})
             for (std::uint32_t seed = 1; seed <= 20; ++seed)
                 runOne(policy, cap, seed * 7919u + static_cast<std::uint32_t>(cap), 400, 10);
+
+    // longer runs with a larger key space: many evictions, reuse of nodes and index entries
+    for (const auto policy : {PolicyType::FIFO, PolicyType::LRU})
+        for (std::uint32_t seed = 1; seed <= 4; ++seed)
+            runOne(policy, 32, seed * 104729u, 20000, 80);
 
     // Factory behavior
     CHECK(CacheFactory::create(PolicyType::FIFO, 4)->policy() == PolicyType::FIFO);

@@ -13,7 +13,7 @@ static std::string order(const FifoCache& c) {  // oldest -> newest
 // Spec example: capacity 3, put A,B,C, get A, put D  ->  A is evicted, B,C,D remain.
 static void specExample() {
     FifoCache c(3);
-    (void)c.put("A", "1"); (void)c.put("B", "2"); (void)c.put("C", "3");
+    c.put("A", "1"); c.put("B", "2"); c.put("C", "3");
     CHECK(c.get("A").value() == "1");
     const auto r = c.put("D", "4");
     CHECK(r.inserted && r.evictedKey.value() == "A");
@@ -24,14 +24,14 @@ static void specExample() {
 
 static void getDoesNotChangeOrder() {
     FifoCache c(3);
-    (void)c.put("A", "1"); (void)c.put("B", "2"); (void)c.put("C", "3");
-    (void)c.get("A"); (void)c.get("A"); (void)c.get("B");
+    c.put("A", "1"); c.put("B", "2"); c.put("C", "3");
+    c.get("A"); c.get("A"); c.get("B");
     CHECK(order(c) == "ABC");
 }
 
 static void updateKeepsPositionAndNoEviction() {
     FifoCache c(3);
-    (void)c.put("A", "1"); (void)c.put("B", "2"); (void)c.put("C", "3");
+    c.put("A", "1"); c.put("B", "2"); c.put("C", "3");
     const auto r = c.put("A", "new");
     CHECK(!r.inserted && !r.evictedKey.has_value());
     CHECK(c.size() == 3 && c.stats().evictions == 0);
@@ -47,14 +47,14 @@ static void missCountsAndHitRate() {
     CHECK(!c.get("nope"));
     CHECK(c.stats().misses == 1 && c.stats().hits == 0);
     CHECK(c.stats().hitRate().value() == 0.0);
-    (void)c.put("A", "1");
+    c.put("A", "1");
     CHECK(c.get("A").has_value());
     CHECK(c.stats().hitRate().value() == 0.5);
 }
 
 static void removeFromAnywhere() {
     FifoCache c(4);
-    for (const char* k : {"A", "B", "C", "D"}) (void)c.put(k, "v");
+    for (const char* k : {"A", "B", "C", "D"}) c.put(k, "v");
     CHECK(c.remove("B"));                      // middle
     CHECK(c.remove("A"));                      // oldest (tail)
     CHECK(c.remove("D"));                      // newest (head)
@@ -62,13 +62,13 @@ static void removeFromAnywhere() {
     CHECK(order(c) == "C" && c.size() == 1 && c.checkInvariants());
     CHECK(c.stats().evictions == 0);           // manual remove is not an eviction
     CHECK(!c.get("B"));
-    (void)c.put("B", "again");                 // re-insert goes to the newest end
+    c.put("B", "again");                 // re-insert goes to the newest end
     CHECK(order(c) == "CB");
 }
 
 static void capacityOne() {
     FifoCache c(1);
-    (void)c.put("x", "1");
+    c.put("x", "1");
     CHECK(c.get("x").has_value());
     CHECK(c.put("y", "2").evictedKey.value() == "x");
     CHECK(!c.get("x") && c.get("y").value() == "2");
@@ -77,13 +77,13 @@ static void capacityOne() {
 
 static void clearResetsEverything() {
     FifoCache c(2);
-    (void)c.put("A", "1"); (void)c.put("B", "2"); (void)c.put("C", "3");
-    (void)c.get("C"); (void)c.get("zzz");
+    c.put("A", "1"); c.put("B", "2"); c.put("C", "3");
+    c.get("C"); c.get("zzz");
     c.clear();
     CHECK(c.empty() && c.size() == 0 && c.capacity() == 2);
     CHECK(c.stats().hits == 0 && c.stats().misses == 0 && c.stats().evictions == 0);
     CHECK(c.snapshot().empty() && c.checkInvariants());
-    (void)c.put("A", "1");
+    c.put("A", "1");
     CHECK(c.size() == 1);
 }
 

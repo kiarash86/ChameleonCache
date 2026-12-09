@@ -3,6 +3,7 @@
 // after every operation.
 #include "cham/core/cache_factory.hpp"
 #include "helpers/check.hpp"
+#include "helpers/strings.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <random>
@@ -32,12 +33,17 @@ struct LfuModel {
     }
     PutResult put(const std::string& k, const std::string& v) {
         auto it = find(k);
-        if (it != items.end()) { it->value = v; it->lastUse = ++tick; return {false, std::nullopt}; }
+        if (it != items.end()) {
+            it->value = v;
+            it->lastUse = ++tick;
+            return {false, std::nullopt};
+        }
         PutResult r{true, std::nullopt};
         if (items.size() == capacity) {
-            auto victim = std::min_element(items.begin(), items.end(), [](const Item& a, const Item& b) {
-                return a.freq != b.freq ? a.freq < b.freq : a.lastUse < b.lastUse;
-            });
+            auto victim = std::min_element(
+                items.begin(), items.end(), [](const Item& a, const Item& b) {
+                    return a.freq != b.freq ? a.freq < b.freq : a.lastUse < b.lastUse;
+                });
             r.evictedKey = victim->key;
             items.erase(victim);
             ++evictions;
@@ -76,14 +82,14 @@ void compare(const LfuCache& real, const LfuModel& m) {
     CHECK(real.checkInvariants());
 }
 
-void runOne(std::size_t capacity, std::uint32_t seed, int ops, int keySpace) {
+void runOne(std::size_t capacity, std::uint32_t seed, int ops, std::size_t keySpace) {
     std::unique_ptr<ICache> holder = CacheFactory::create(PolicyType::LFU, capacity);
     LfuModel model{capacity, {}};
     std::mt19937 rng(seed);
     for (int i = 0; i < ops; ++i) {
         auto& cache = static_cast<LfuCache&>(*holder);
-        const std::string key(1, static_cast<char>('a' + rng() % keySpace));
-        const std::string val = std::to_string(rng() % 1000);
+        const std::string key = cham::test::keyOf(rng() % keySpace);
+        const std::string val = cham::test::valueOf(rng());
         switch (rng() % 10) {
             case 0: case 1: case 2: case 3: case 4:  // GET (frequent, to build up frequencies)
                 CHECK(cache.get(key) == model.get(key));
@@ -111,5 +117,8 @@ int main() {
     for (std::size_t cap : {1u, 2u, 3u, 5u, 8u})
         for (std::uint32_t seed = 1; seed <= 30; ++seed)
             runOne(cap, seed * 7919u + static_cast<std::uint32_t>(cap), 500, 10);
+
+    // longer runs with a larger key space: many evictions, reuse of nodes and index entries
+    for (std::uint32_t seed = 1; seed <= 4; ++seed) runOne(32, seed * 104729u, 20000, 80);
     return 0;
 }

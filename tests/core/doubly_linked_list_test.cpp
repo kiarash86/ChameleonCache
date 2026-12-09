@@ -1,67 +1,149 @@
 #include "cham/core/doubly_linked_list.hpp"
 #include "helpers/check.hpp"
+#include <cstddef>
+#include <random>
 #include <string>
+#include <vector>
 
 using List = cham::core::DoublyLinkedList<std::string, std::string>;
+using Node = List::Node;
+
+static std::string order(const List& list) {
+    std::string s;
+    list.forEach([&](const Node& n) { s += n.key(); });
+    return s;
+}
 
 static void emptyList() {
     List list;
     CHECK(list.empty() && list.size() == 0);
     CHECK(list.front() == nullptr && list.back() == nullptr);
-    list.erase(nullptr);        // must be a safe no-op
-    list.moveToFront(nullptr);  // must be a safe no-op
+    CHECK(list.isConsistent());
     list.clear();
-    CHECK(list.empty());
+    CHECK(list.empty() && list.isConsistent());
+    CHECK(order(list).empty());
 }
 
 static void pushAndOrder() {
     List list;
-    auto* b = list.pushFront("B", "2");
+    Node* b = list.pushFront("B", "2");
     list.pushFront("A", "1");
     list.pushBack("C", "3");
-    CHECK(list.size() == 3 && list.front()->key == "A" && list.back()->key == "C");
+    CHECK(order(list) == "ABC" && list.size() == 3);
+    CHECK(list.front()->key() == "A" && list.back()->key() == "C");
+    CHECK(b->value() == "2");
     list.moveToFront(b);
-    CHECK(list.front()->key == "B" && list.back()->key == "C");
+    CHECK(order(list) == "BAC");
     list.erase(b);
-    CHECK(list.size() == 2 && list.front()->key == "A");
+    CHECK(order(list) == "AC" && list.size() == 2 && list.isConsistent());
     list.clear();
     CHECK(list.empty() && list.front() == nullptr && list.back() == nullptr);
 }
 
 static void singleElement() {
     List list;
-    auto* n = list.pushFront("x", "1");
+    Node* n = list.pushFront("x", "1");
     CHECK(list.front() == n && list.back() == n);
-    list.moveToFront(n);  // already at front
-    CHECK(list.front() == n && list.size() == 1);
+    list.moveToFront(n);  // already at the front
+    CHECK(list.front() == n && list.size() == 1 && list.isConsistent());
     list.erase(n);
-    CHECK(list.empty() && list.front() == nullptr);
-    // list must remain usable after becoming empty
-    list.pushBack("y", "2");
-    CHECK(list.size() == 1 && list.front()->key == "y");
+    CHECK(list.empty() && list.front() == nullptr && list.isConsistent());
+    list.pushBack("y", "2");  // still usable after becoming empty
+    CHECK(order(list) == "y" && list.isConsistent());
 }
 
 static void eraseMiddleAndEnds() {
     List list;
-    auto* a = list.pushBack("A", "1");
-    auto* b = list.pushBack("B", "2");
-    auto* c = list.pushBack("C", "3");
+    Node* a = list.pushBack("A", "1");
+    Node* b = list.pushBack("B", "2");
+    Node* c = list.pushBack("C", "3");
     list.erase(b);
-    CHECK(list.front() == a && list.back() == c && a->next == c && c->prev == a);
+    CHECK(order(list) == "AC" && list.front() == a && list.back() == c && list.isConsistent());
     list.erase(a);
-    CHECK(list.front() == c && list.back() == c);
+    CHECK(list.front() == c && list.back() == c && list.isConsistent());
     list.erase(c);
-    CHECK(list.empty());
+    CHECK(list.empty() && list.isConsistent());
 }
 
-static void foreignNodeIsIgnored() {
-    List one, two;
-    auto* n = one.pushFront("A", "1");
-    two.pushFront("B", "2");
-    two.erase(n);          // node belongs to another list: must be ignored
-    two.moveToFront(n);
-    CHECK(one.size() == 1 && two.size() == 1);
-    CHECK(one.front() == n);
+static void moveBackToFrontAndMiddle() {
+    List list;
+    list.pushBack("A", "1");
+    Node* b = list.pushBack("B", "2");
+    Node* c = list.pushBack("C", "3");
+    list.moveToFront(c);  // from the back
+    CHECK(order(list) == "CAB" && list.back()->key() == "B");
+    list.moveToFront(b);
+    CHECK(order(list) == "BCA" && list.isConsistent());
+}
+
+static void adoptToFrontMovesNodeWithoutCopy() {
+    List from, to;
+    from.pushBack("A", "1");
+    Node* b = from.pushBack("B", "2");
+    from.pushBack("C", "3");
+    to.pushBack("X", "9");
+    to.adoptToFront(from, b);
+    CHECK(order(from) == "AC" && order(to) == "BX");
+    CHECK(from.size() == 2 && to.size() == 2);
+    CHECK(to.front() == b && b->key() == "B" && b->value() == "2");  // same node, same address
+    CHECK(from.isConsistent() && to.isConsistent());
+    to.erase(b);  // the node now belongs to `to`
+    CHECK(order(to) == "X" && order(from) == "AC");
+}
+
+static void adoptToFrontEdgeCases() {
+    List from, to;
+    Node* only = from.pushFront("A", "1");
+    to.adoptToFront(from, only);  // into an empty list, emptying the source
+    CHECK(from.empty() && from.front() == nullptr && from.back() == nullptr);
+    CHECK(to.size() == 1 && to.front() == only && to.back() == only);
+    CHECK(from.isConsistent() && to.isConsistent());
+    from.pushBack("B", "2");  // both lists stay usable
+    CHECK(order(from) == "B" && order(to) == "A");
+
+    to.adoptToFront(to, only);  // same list: behaves like moveToFront
+    CHECK(order(to) == "A" && to.size() == 1);
+    to.pushBack("C", "3");
+    to.adoptToFront(to, to.back());
+    CHECK(order(to) == "CA" && to.isConsistent());
+}
+
+static void replaceKeepsNodeAndPosition() {
+    List list;
+    list.pushBack("A", "1");
+    Node* b = list.pushBack("B", "2");
+    list.pushBack("C", "3");
+    const std::string old = list.replace(b, "Z", "26");
+    CHECK(old == "B");
+    CHECK(b->key() == "Z" && b->value() == "26");
+    CHECK(order(list) == "AZC" && list.size() == 3 && list.isConsistent());
+}
+
+static void swapExchangesContents() {
+    List a, b;
+    Node* a1 = a.pushBack("A1", "1");
+    a.pushBack("A2", "2");
+    Node* b1 = b.pushBack("B1", "3");
+    a.swap(b);
+    CHECK(order(a) == "B1" && order(b) == "A1A2");
+    CHECK(a.size() == 1 && b.size() == 2);
+    CHECK(a.front() == b1 && b.front() == a1);  // nodes were not copied
+    CHECK(a.isConsistent() && b.isConsistent());
+    a.pushBack("B2", "4");  // both lists remain fully usable
+    b.erase(a1);
+    CHECK(order(a) == "B1B2" && order(b) == "A2");
+
+    List empty;
+    a.swap(empty);  // with an empty list, in both directions
+    CHECK(a.empty() && order(empty) == "B1B2" && a.isConsistent() && empty.isConsistent());
+    empty.swap(a);
+    CHECK(empty.empty() && order(a) == "B1B2" && empty.isConsistent());
+
+    List e1, e2;
+    e1.swap(e2);  // both empty
+    CHECK(e1.empty() && e2.empty() && e1.isConsistent() && e2.isConsistent());
+    a.swap(a);  // with itself
+    CHECK(order(a) == "B1B2" && a.isConsistent());
 }
 
 static void forEachOrder() {
@@ -69,67 +151,121 @@ static void forEachOrder() {
     list.pushBack("A", "1");
     list.pushBack("B", "2");
     list.pushFront("Z", "0");
-    std::string order;
-    list.forEach([&](const List::Node& n) { order += n.key; });
-    CHECK(order == "ZAB");
+    CHECK(order(list) == "ZAB");
 }
 
-static std::string order(const List& list) {
-    std::string s;
-    list.forEach([&](const List::Node& n) { s += n.key; });
-    return s;
-}
-
-static void adoptToFrontMovesNodeWithoutCopy() {
-    List from, to;
-    auto* a = from.pushBack("A", "1");
-    auto* b = from.pushBack("B", "2");
-    from.pushBack("C", "3");
-    to.pushBack("X", "9");
-    to.adoptToFront(from, b);
-    CHECK(order(from) == "AC" && order(to) == "BX");
-    CHECK(from.size() == 2 && to.size() == 2);
-    CHECK(to.front() == b && b->value == "2");        // same node, same address, same data
-    CHECK(b->prev != nullptr && b->next != nullptr);
-    from.erase(b);                                     // no longer owned by `from`: ignored
-    CHECK(from.size() == 2 && to.size() == 2);
-    to.erase(b);                                       // now owned by `to`
-    CHECK(order(to) == "X" && to.size() == 1);
-    to.adoptToFront(from, a);
-    CHECK(order(to) == "AX" && order(from) == "C");
-}
-
-static void adoptToFrontEdgeCases() {
-    List from, to;
-    auto* only = from.pushFront("A", "1");
-    to.adoptToFront(from, only);                       // into an empty list, emptying the source
-    CHECK(from.empty() && from.front() == nullptr && from.back() == nullptr);
-    CHECK(to.size() == 1 && to.front() == only && to.back() == only);
-    from.pushBack("B", "2");                           // both lists stay usable
-    CHECK(order(from) == "B" && order(to) == "A");
-
-    to.adoptToFront(to, only);                         // same list: behaves like moveToFront
-    CHECK(order(to) == "A" && to.size() == 1);
-    to.pushBack("C", "3");
-    to.adoptToFront(to, to.back());
-    CHECK(order(to) == "CA");
-
-    List third;
-    auto* foreign = third.pushFront("Z", "0");
-    to.adoptToFront(from, foreign);                    // not owned by `from`: ignored
-    CHECK(third.size() == 1 && to.size() == 2 && from.size() == 1);
-    to.adoptToFront(from, nullptr);                    // null: ignored
-    CHECK(to.size() == 2);
+// Random operations on two lists, compared after every step with a std::vector model.
+static void randomOperationsMatchModel() {
+    struct Model {
+        std::vector<Node*> nodes;
+        std::vector<std::string> keys;
+    };
+    for (unsigned seed = 1; seed <= 25; ++seed) {
+        List lists[2];
+        Model models[2];
+        std::mt19937 rng(seed);
+        auto pick = [&](std::size_t n) {
+            return std::uniform_int_distribution<std::size_t>(0, n - 1)(rng);
+        };
+        int counter = 0;
+        for (int step = 0; step < 600; ++step) {
+            const std::size_t li = pick(2);
+            List& list = lists[li];
+            Model& model = models[li];
+            switch (pick(8)) {
+                case 0: {
+                    const std::string k = "k" + std::to_string(counter++);
+                    model.nodes.insert(model.nodes.begin(), list.pushFront(k, "v"));
+                    model.keys.insert(model.keys.begin(), k);
+                    break;
+                }
+                case 1: {
+                    const std::string k = "k" + std::to_string(counter++);
+                    model.nodes.push_back(list.pushBack(k, "v"));
+                    model.keys.push_back(k);
+                    break;
+                }
+                case 2:
+                    if (!model.nodes.empty()) {
+                        const std::size_t i = pick(model.nodes.size());
+                        list.erase(model.nodes[i]);
+                        model.nodes.erase(model.nodes.begin() + static_cast<std::ptrdiff_t>(i));
+                        model.keys.erase(model.keys.begin() + static_cast<std::ptrdiff_t>(i));
+                    }
+                    break;
+                case 3:
+                    if (!model.nodes.empty()) {
+                        const std::size_t i = pick(model.nodes.size());
+                        list.moveToFront(model.nodes[i]);
+                        Node* n = model.nodes[i];
+                        std::string k = model.keys[i];
+                        model.nodes.erase(model.nodes.begin() + static_cast<std::ptrdiff_t>(i));
+                        model.keys.erase(model.keys.begin() + static_cast<std::ptrdiff_t>(i));
+                        model.nodes.insert(model.nodes.begin(), n);
+                        model.keys.insert(model.keys.begin(), k);
+                    }
+                    break;
+                case 4:
+                    if (!model.nodes.empty()) {  // move to the other list, or to the same one
+                        const std::size_t to = pick(2);
+                        const std::size_t i = pick(model.nodes.size());
+                        Node* n = model.nodes[i];
+                        std::string k = model.keys[i];
+                        lists[to].adoptToFront(list, n);
+                        model.nodes.erase(model.nodes.begin() + static_cast<std::ptrdiff_t>(i));
+                        model.keys.erase(model.keys.begin() + static_cast<std::ptrdiff_t>(i));
+                        models[to].nodes.insert(models[to].nodes.begin(), n);
+                        models[to].keys.insert(models[to].keys.begin(), k);
+                    }
+                    break;
+                case 5:
+                    lists[0].swap(lists[1]);
+                    std::swap(models[0], models[1]);
+                    break;
+                case 6:
+                    if (!model.nodes.empty()) {
+                        const std::size_t i = pick(model.nodes.size());
+                        const std::string k = "r" + std::to_string(counter++);
+                        const std::string old = list.replace(model.nodes[i], k, "w");
+                        CHECK(old == model.keys[i]);
+                        model.keys[i] = k;
+                    }
+                    break;
+                default:
+                    if (pick(6) == 0) {
+                        list.clear();
+                        model = Model{};
+                    }
+                    break;
+            }
+            for (int j = 0; j < 2; ++j) {
+                const List& l = lists[j];
+                const Model& m = models[j];
+                CHECK(l.size() == m.nodes.size() && l.isConsistent());
+                CHECK(l.front() == (m.nodes.empty() ? nullptr : m.nodes.front()));
+                CHECK(l.back() == (m.nodes.empty() ? nullptr : m.nodes.back()));
+                std::size_t i = 0;
+                l.forEach([&](const Node& n) {
+                    CHECK(&n == m.nodes[i] && n.key() == m.keys[i]);
+                    ++i;
+                });
+                CHECK(i == m.nodes.size());
+            }
+        }
+    }
 }
 
 int main() {
-    adoptToFrontMovesNodeWithoutCopy();
-    adoptToFrontEdgeCases();
     emptyList();
     pushAndOrder();
     singleElement();
     eraseMiddleAndEnds();
-    foreignNodeIsIgnored();
+    moveBackToFrontAndMiddle();
+    adoptToFrontMovesNodeWithoutCopy();
+    adoptToFrontEdgeCases();
+    replaceKeepsNodeAndPosition();
+    swapExchangesContents();
     forEachOrder();
+    randomOperationsMatchModel();
     return 0;
 }

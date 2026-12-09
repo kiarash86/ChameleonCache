@@ -1,14 +1,17 @@
 #pragma once
-#include "cham/core/doubly_linked_list.hpp"
 #include "cham/core/ICache.hpp"
+#include "cham/core/doubly_linked_list.hpp"
+#include "cham/core/key_index.hpp"
 #include <algorithm>
+#include <cassert>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
-#include <unordered_map>
-#include <unordered_set>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -20,7 +23,7 @@ struct FreqEntry {
     std::uint64_t frequency = 0;
 };
 
-// Least-Frequently-Used cache with LRU tie-breaking; every operation is O(1) on average.
+// Least Frequently Used with LRU tie-breaking. Every operation is O(1) on average.
 //
 // Rules
 //  * A new entry starts with frequency 1.
@@ -31,10 +34,10 @@ struct FreqEntry {
 //  * REMOVE drops the entry and its frequency (not counted as an eviction).
 //
 // Structure
-//  * index_   : key -> (node, bucket)                           O(1) lookup
-//  * buckets  : doubly linked list of frequency buckets, ascending by frequency. Each
-//               bucket owns a doubly linked list of its entries (front = most recent).
-//               Buckets are never empty, so the first bucket is always the minimum
+//  * index_   : key -> (node, bucket), O(1) lookup (average)
+//  * buckets  : doubly linked list of frequency buckets in strictly ascending frequency.
+//               Each bucket owns a doubly linked list of its entries (front = most recent).
+//               Buckets are never empty, so the first bucket always holds the minimum
 //               frequency and its back() is the eviction victim.
 class LfuCache final : public ICache {
     using List = DoublyLinkedList<std::string, std::string>;
@@ -50,47 +53,48 @@ class LfuCache final : public ICache {
         Node* node;
         Bucket* bucket;
     };
+    using Index = KeyIndex<Slot>;
 
 public:
     explicit LfuCache(std::size_t capacity) : capacity_(capacity) {
         if (capacity == 0) throw std::invalid_argument("cache capacity must be positive");
         head_.next = &tail_;
         tail_.prev = &head_;
+        reserveForCapacity(index_, capacity_);
     }
     ~LfuCache() override { deleteBuckets(); }
     LfuCache(const LfuCache&) = delete;
     LfuCache& operator=(const LfuCache&) = delete;
-    LfuCache(LfuCache&&) = delete;
-    LfuCache& operator=(LfuCache&&) = delete;
 
-    [[nodiscard]] std::optional<std::string> get(const std::string& key) override {
+    std::optional<std::string> get(const std::string& key) override {
         const auto it = index_.find(key);
-        if (it == index_.end()) { ++stats_.misses; return std::nullopt; }
+        if (it == index_.end()) {
+            ++stats_.misses;
+            return std::nullopt;
+        }
+        std::string value = it->second.node->value();  // may throw: nothing has changed yet
+        promote(it->second);  // may throw, but only before changing anything
         ++stats_.hits;
-        promote(it->second);
-        return it->second.node->value;
+        return value;
     }
 
-    [[nodiscard]] PutResult put(const std::string& key, const std::string& value) override {
-        const auto found = index_.find(key);
-        if (found != index_.end()) {
-            found->second.node->value = value;
-            found->second.bucket->items.moveToFront(found->second.node);  // a use, for recency
+    PutResult put(const std::string& key, const std::string& value) override {
+        if (const auto it = index_.find(key); it != index_.end()) {
+            Slot& slot = it->second;
+            slot.node->value() = value;  // std::string assignment: no effect if it throws
+            slot.bucket->items.moveToFront(slot.node);  // counts as a use, for recency only
             return {false, std::nullopt};
         }
-        PutResult result{true, std::nullopt};
-        if (index_.size() == capacity_) result.evictedKey = evictOne();
-        insertNew(key, value);
-        return result;
+        return index_.size() < capacity_ ? insertNew(key, value) : replaceVictim(key, value);
     }
 
-    [[nodiscard]] bool remove(const std::string& key) override {
+    bool remove(const std::string& key) override {
         const auto it = index_.find(key);
         if (it == index_.end()) return false;
-        Bucket* bucket = it->second.bucket;
-        bucket->items.erase(it->second.node);
-        index_.erase(it);
-        if (bucket->items.empty()) unlinkAndDelete(bucket);
+        const Slot slot = it->second;
+        index_.erase(it);  // the index key points into the node, so erase it first
+        slot.bucket->items.erase(slot.node);
+        if (slot.bucket->items.empty()) unlinkAndDelete(slot.bucket);
         return true;
     }
 
@@ -100,7 +104,7 @@ public:
         std::vector<Entry> result;
         result.reserve(index_.size());
         for (const Bucket* b = tail_.prev; b != &head_; b = b->prev)
-            b->items.forEach([&](const Node& n) { result.push_back({n.key, n.value}); });
+            b->items.forEach([&](const Node& n) { result.push_back({n.key(), n.value()}); });
         return result;
     }
 
@@ -109,7 +113,8 @@ public:
         std::vector<FreqEntry> result;
         result.reserve(index_.size());
         for (const Bucket* b = tail_.prev; b != &head_; b = b->prev)
-            b->items.forEach([&](const Node& n) { result.push_back({n.key, n.value, b->freq}); });
+            b->items.forEach(
+                [&](const Node& n) { result.push_back({n.key(), n.value(), b->freq}); });
         return result;
     }
 
@@ -124,63 +129,77 @@ public:
         deleteBuckets();
         stats_.reset();
     }
+
     [[nodiscard]] std::size_t size() const override { return index_.size(); }
     [[nodiscard]] std::size_t capacity() const override { return capacity_; }
     [[nodiscard]] const CacheStats& stats() const override { return stats_; }
     [[nodiscard]] PolicyType policy() const override { return PolicyType::LFU; }
 
-    // Replaces the contents with `newestFirst` (same order as snapshot()), all with
-    // frequency 1, and sets the statistics. On invalid input nothing is changed.
-    void restore(const std::vector<Entry>& newestFirst, const CacheStats& stats) {
-        std::vector<FreqEntry> converted;
-        converted.reserve(newestFirst.size());
-        for (const auto& e : newestFirst) converted.push_back({e.key, e.value, 1});
-        restoreWithFrequencies(converted, stats);
+    // Replaces entries and statistics with those of `other`; this cache keeps its own
+    // capacity. From another LFU cache the frequencies are kept; from FIFO/LRU every entry
+    // gets frequency 1 and `other`'s snapshot order is kept. Throws std::invalid_argument,
+    // changing nothing, if `other` holds more entries than this cache's capacity.
+    void assignFrom(const ICache& other) {
+        if (&other == this) return;
+        if (const auto* lfu = dynamic_cast<const LfuCache*>(&other))
+            restoreWithFrequencies(lfu->frequencySnapshot(), lfu->stats());
+        else
+            restore(other.snapshot(), other.stats());
     }
 
-    // Replaces the contents with `entries` (same order as frequencySnapshot(): among equal
-    // frequencies, most recently used first) and sets the statistics. The input is fully
-    // validated first, so on invalid input nothing is changed.
-    void restoreWithFrequencies(const std::vector<FreqEntry>& entries, const CacheStats& stats) {
+    // Replaces entries and statistics; `newestFirst` uses snapshot() order, all frequencies
+    // become 1. All-or-nothing, like restoreWithFrequencies.
+    void restore(std::vector<Entry> newestFirst, const CacheStats& stats) {
+        std::vector<FreqEntry> converted;
+        converted.reserve(newestFirst.size());
+        for (Entry& e : newestFirst) converted.push_back({std::move(e.key), std::move(e.value), 1});
+        restoreWithFrequencies(std::move(converted), stats);
+    }
+
+    // Replaces entries and statistics. `entries` uses frequencySnapshot() order (among equal
+    // frequencies, most recently used first). All-or-nothing: on std::invalid_argument (too
+    // many entries, frequency 0, duplicate key) or std::bad_alloc nothing is changed.
+    void restoreWithFrequencies(std::vector<FreqEntry> entries, const CacheStats& stats) {
         if (entries.size() > capacity_)
             throw std::invalid_argument("restore: more entries than capacity");
-        std::unordered_set<std::string> seen;
-        seen.reserve(entries.size());
-        for (const auto& e : entries) {
+        for (const FreqEntry& e : entries)
             if (e.frequency == 0) throw std::invalid_argument("restore: frequency must be >= 1");
-            if (!seen.insert(e.key).second) throw std::invalid_argument("restore: duplicate key");
-        }
-        clear();
-        std::vector<const FreqEntry*> ordered;
-        ordered.reserve(entries.size());
-        for (const auto& e : entries) ordered.push_back(&e);
-        std::stable_sort(ordered.begin(), ordered.end(),
-                         [](const FreqEntry* a, const FreqEntry* b) { return a->frequency < b->frequency; });
+
+        LfuCache staged(capacity_);  // built on the side, swapped in at the end
+        std::stable_sort(entries.begin(), entries.end(),
+                         [](const FreqEntry& a, const FreqEntry& b) {
+                             return a.frequency < b.frequency;
+                         });
         Bucket* bucket = nullptr;
-        for (const FreqEntry* e : ordered) {
-            if (bucket == nullptr || bucket->freq != e->frequency)
-                bucket = newBucketAfter(tail_.prev, e->frequency);
-            Node* node = bucket->items.pushBack(e->key, e->value);
-            index_.emplace(e->key, Slot{node, bucket});
+        for (FreqEntry& e : entries) {
+            if (bucket == nullptr || bucket->freq != e.frequency)
+                bucket = staged.appendBucket(e.frequency);
+            Node* node = bucket->items.pushBack(std::move(e.key), std::move(e.value));
+            if (!staged.index_.emplace(std::string_view(node->key()), Slot{node, bucket}).second)
+                throw std::invalid_argument("restore: duplicate key");
         }
+        // Commit. Nothing below can throw; the old state is destroyed together with `staged`.
+        swapState(staged);
         stats_ = stats;
     }
 
+    // O(n); intended for tests and debugging.
     [[nodiscard]] bool checkInvariants() const {
-        if (index_.size() > capacity_) return false;
-        if (head_.prev != nullptr || tail_.next != nullptr) return false;
+        if (index_.size() > capacity_ || head_.prev != nullptr || tail_.next != nullptr)
+            return false;
         std::size_t counted = 0;
         std::uint64_t previousFreq = 0;
         const Bucket* previous = &head_;
         for (const Bucket* b = head_.next; b != &tail_; b = b->next) {
-            if (b == nullptr) return false;                       // broken chain
-            if (b->prev != previous) return false;
-            if (b->freq == 0 || b->freq <= previousFreq) return false;  // strictly ascending
-            if (b->items.empty()) return false;                   // no empty buckets
+            if (b == nullptr || b->prev != previous) return false;
+            // frequencies are >= 1 and strictly ascending
+            if (b->freq <= previousFreq) return false;
+            if (b->items.empty() || !b->items.isConsistent()) return false;
             bool consistent = true;
             b->items.forEach([&](const Node& n) {
-                const auto it = index_.find(n.key);
-                if (it == index_.end() || it->second.node != &n || it->second.bucket != b)
+                const auto it = index_.find(n.key());
+                if (it == index_.end() || it->second.node != &n || it->second.bucket != b ||
+                    it->first.data() != n.key().data() || it->first.size() != n.key().size())
                     consistent = false;
             });
             if (!consistent) return false;
@@ -192,22 +211,24 @@ public:
     }
 
 private:
-    Bucket* newBucketAfter(Bucket* before, std::uint64_t freq) {
-        Bucket* bucket = new Bucket;
-        bucket->freq = freq;
+    // ---- bucket list ------------------------------------------------------------------
+    static void linkAfter(Bucket* before, Bucket* bucket) noexcept {
         bucket->prev = before;
         bucket->next = before->next;
         before->next->prev = bucket;
         before->next = bucket;
-        return bucket;
     }
-
-    void unlinkAndDelete(Bucket* bucket) noexcept {
+    static void unlinkAndDelete(Bucket* bucket) noexcept {
         bucket->prev->next = bucket->next;
         bucket->next->prev = bucket->prev;
         delete bucket;
     }
-
+    Bucket* appendBucket(std::uint64_t freq) {
+        Bucket* bucket = new Bucket;
+        bucket->freq = freq;
+        linkAfter(tail_.prev, bucket);
+        return bucket;
+    }
     void deleteBuckets() noexcept {
         for (Bucket* b = head_.next; b != &tail_;) {
             Bucket* next = b->next;
@@ -217,8 +238,33 @@ private:
         head_.next = &tail_;
         tail_.prev = &head_;
     }
+    // Makes first..last the bucket chain; nullptr empties it.
+    void setChain(Bucket* first, Bucket* last) noexcept {
+        if (first == nullptr) {
+            head_.next = &tail_;
+            tail_.prev = &head_;
+            return;
+        }
+        head_.next = first;
+        first->prev = &head_;
+        tail_.prev = last;
+        last->next = &tail_;
+    }
+    // Exchanges index and buckets with `other` (capacity and statistics stay).
+    void swapState(LfuCache& other) noexcept {
+        Bucket* myFirst = head_.next == &tail_ ? nullptr : head_.next;
+        Bucket* myLast = tail_.prev;
+        Bucket* theirFirst = other.head_.next == &other.tail_ ? nullptr : other.head_.next;
+        Bucket* theirLast = other.tail_.prev;
+        index_.swap(other.index_);
+        setChain(theirFirst, theirLast);
+        other.setChain(myFirst, myLast);
+    }
 
-    // Moves the entry from frequency f to f+1 (creating that bucket if needed).
+    // ---- operations -------------------------------------------------------------------
+
+    // Moves the entry from frequency f to f+1. May throw std::bad_alloc, but only before
+    // anything has been changed.
     void promote(Slot& slot) {
         Bucket* current = slot.bucket;
         if (current->freq == std::numeric_limits<std::uint64_t>::max()) {  // saturated
@@ -227,34 +273,82 @@ private:
         }
         const std::uint64_t target = current->freq + 1;
         Bucket* next = current->next;
-        if (next == &tail_ || next->freq != target) next = newBucketAfter(current, target);
-        next->items.adoptToFront(current->items, slot.node);
-        slot.bucket = next;
+        const bool nextIsTarget = next != &tail_ && next->freq == target;
+        if (!nextIsTarget && current->items.size() == 1) {
+            current->freq = target;  // alone in its bucket: relabel it, no allocation, no move
+            return;
+        }
+        std::unique_ptr<Bucket> fresh;
+        if (!nextIsTarget) {
+            fresh.reset(new Bucket);
+            fresh->freq = target;
+        }
+        Bucket* destination = nextIsTarget ? next : fresh.get();
+        destination->items.adoptToFront(current->items, slot.node);
+        if (fresh) linkAfter(current, fresh.release());
+        slot.bucket = destination;
         if (current->items.empty()) unlinkAndDelete(current);
     }
 
-    // Removes and returns the key of the lowest-frequency, least recently used entry.
-    std::string evictOne() {
-        Bucket* bucket = head_.next;  // lowest frequency; buckets are never empty
-        Node* victim = bucket->items.back();
-        std::string key = victim->key;
-        bucket->items.erase(victim);
-        index_.erase(key);
-        if (bucket->items.empty()) unlinkAndDelete(bucket);
+    // Room left: allocate a node, put it at the front of the frequency-1 bucket and index it.
+    PutResult insertNew(const std::string& key, const std::string& value) {
+        Bucket* first = head_.next;
+        std::unique_ptr<Bucket> fresh;
+        Bucket* bucket = first;
+        if (first == &tail_ || first->freq != 1) {
+            fresh.reset(new Bucket);
+            fresh->freq = 1;
+            bucket = fresh.get();
+        }
+        Node* node = bucket->items.pushFront(key, value);  // may throw: `fresh` cleans up
+        try {
+            index_.emplace(std::string_view(node->key()), Slot{node, bucket});
+        } catch (...) {
+            bucket->items.erase(node);
+            throw;
+        }
+        if (fresh) linkAfter(&head_, fresh.release());
+        return {true, std::nullopt};
+    }
+
+    // Cache full: reuse the victim's node and index entry for the new key instead of freeing
+    // and allocating. Nothing after the preparation step can throw, so the operation is
+    // all-or-nothing.
+    PutResult replaceVictim(const std::string& key, const std::string& value) {
+        Bucket* victimBucket = head_.next;  // lowest frequency; buckets are never empty
+        Node* victim = victimBucket->items.back();
+        std::string newKey(key);  // preparation: may throw, nothing has changed yet
+        std::string newValue(value);
+        std::unique_ptr<Bucket> fresh;
+        if (victimBucket->freq != 1) {  // every entry was read before: frequency 1 needs a bucket
+            fresh.reset(new Bucket);
+            fresh->freq = 1;
+        }
+        Bucket* target = fresh ? fresh.get() : victimBucket;
+
+        auto handle = index_.extract(std::string_view(victim->key()));
+        assert(!handle.empty());
+        target->items.adoptToFront(victimBucket->items, victim);
+        std::string evicted = target->items.replace(victim, std::move(newKey), std::move(newValue));
+        handle.key() = std::string_view(victim->key());
+        handle.mapped() = Slot{victim, target};
+        [[maybe_unused]] const auto reinserted = index_.insert(std::move(handle));
+        assert(reinserted.inserted);
+        if (fresh) {
+            linkAfter(&head_, fresh.release());
+            if (victimBucket->items.empty()) unlinkAndDelete(victimBucket);
+        }
         ++stats_.evictions;
-        return key;
+
+        PutResult result;
+        result.inserted = true;
+        result.evictedKey = std::move(evicted);
+        return result;
     }
 
-    void insertNew(const std::string& key, const std::string& value) {
-        Bucket* bucket = head_.next;
-        if (bucket == &tail_ || bucket->freq != 1) bucket = newBucketAfter(&head_, 1);
-        Node* node = bucket->items.pushFront(key, value);
-        index_.emplace(key, Slot{node, bucket});
-    }
-
-    std::size_t capacity_;
+    Index index_;
     CacheStats stats_;
-    std::unordered_map<std::string, Slot> index_;
+    std::size_t capacity_;
     Bucket head_;  // sentinels of the bucket list
     Bucket tail_;
 };

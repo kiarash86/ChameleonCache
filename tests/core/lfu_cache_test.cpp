@@ -13,7 +13,7 @@ static std::string keys(const LfuCache& c) {  // hottest first ... next victim l
 // Spec example: capacity 3, put A,B,C, get A, put D -> B is evicted; A,C,D remain.
 static void specExample() {
     LfuCache c(3);
-    (void)c.put("A", "1"); (void)c.put("B", "2"); (void)c.put("C", "3");
+    c.put("A", "1"); c.put("B", "2"); c.put("C", "3");
     CHECK(c.get("A").value() == "1");
     const auto r = c.put("D", "4");
     CHECK(r.inserted && r.evictedKey.value() == "B");
@@ -26,7 +26,7 @@ static void specExample() {
 
 static void frequencyStartsAtOneAndCountsGets() {
     LfuCache c(2);
-    (void)c.put("A", "1");
+    c.put("A", "1");
     CHECK(c.frequencyOf("A").value() == 1);
     for (int i = 0; i < 1000; ++i) CHECK(c.get("A").has_value());
     CHECK(c.frequencyOf("A").value() == 1001);
@@ -36,7 +36,7 @@ static void frequencyStartsAtOneAndCountsGets() {
 static void missDoesNotCreateOrChangeAnything() {
     LfuCache c(2);
     CHECK(!c.stats().hitRate().has_value());               // N/A before any GET
-    (void)c.put("A", "1");
+    c.put("A", "1");
     CHECK(!c.get("Z").has_value());
     CHECK(!c.frequencyOf("Z").has_value() && c.size() == 1);
     CHECK(c.frequencyOf("A").value() == 1);
@@ -50,14 +50,14 @@ static void missDoesNotCreateOrChangeAnything() {
 static void tieBreakIsLeastRecentlyUsed() {
     {
         LfuCache c(3);
-        (void)c.put("A", "1"); (void)c.put("B", "2"); (void)c.put("C", "3");
+        c.put("A", "1"); c.put("B", "2"); c.put("C", "3");
         CHECK(c.put("D", "4").evictedKey.value() == "A");   // all frequency 1, A is oldest
         CHECK(keys(c) == "DCB");
     }
     {
         LfuCache c(3);
-        (void)c.put("A", "1"); (void)c.put("B", "2"); (void)c.put("C", "3");
-        (void)c.get("C"); (void)c.get("B"); (void)c.get("A");  // all frequency 2; C used longest ago
+        c.put("A", "1"); c.put("B", "2"); c.put("C", "3");
+        c.get("C"); c.get("B"); c.get("A");  // all frequency 2; C used longest ago
         CHECK(keys(c) == "ABC");
         CHECK(c.put("D", "4").evictedKey.value() == "C");
         CHECK(keys(c) == "ABD");
@@ -66,9 +66,9 @@ static void tieBreakIsLeastRecentlyUsed() {
 
 static void higherFrequencySurvives() {
     LfuCache c(3);
-    (void)c.put("A", "1"); (void)c.put("B", "2"); (void)c.put("C", "3");
-    (void)c.get("A"); (void)c.get("A"); (void)c.get("A");  // A: 4
-    (void)c.get("B");                                      // B: 2, C: 1
+    c.put("A", "1"); c.put("B", "2"); c.put("C", "3");
+    c.get("A"); c.get("A"); c.get("A");  // A: 4
+    c.get("B");                                      // B: 2, C: 1
     CHECK(c.put("D", "4").evictedKey.value() == "C");
     CHECK(c.put("E", "5").evictedKey.value() == "D");      // D (freq 1) goes before B (freq 2)
     CHECK(c.put("F", "6").evictedKey.value() == "E");
@@ -79,7 +79,7 @@ static void higherFrequencySurvives() {
 // PUT on an existing key: value changes, frequency does not, recency is refreshed.
 static void updateKeepsFrequencyRefreshesRecency() {
     LfuCache c(2);
-    (void)c.put("A", "1"); (void)c.put("B", "2");           // both frequency 1, A is older
+    c.put("A", "1"); c.put("B", "2");           // both frequency 1, A is older
     const auto r = c.put("A", "new");
     CHECK(!r.inserted && !r.evictedKey.has_value());
     CHECK(c.size() == 2 && c.stats().evictions == 0);
@@ -92,8 +92,8 @@ static void updateKeepsFrequencyRefreshesRecency() {
 // A freshly inserted entry is never its own victim.
 static void newEntryNeverEvictsItself() {
     LfuCache c(1);
-    (void)c.put("x", "1");
-    for (int i = 0; i < 5; ++i) (void)c.get("x");
+    c.put("x", "1");
+    for (int i = 0; i < 5; ++i) c.get("x");
     CHECK(c.frequencyOf("x").value() == 6);
     const auto r = c.put("y", "2");
     CHECK(r.inserted && r.evictedKey.value() == "x");
@@ -103,22 +103,22 @@ static void newEntryNeverEvictsItself() {
 
 static void removeDropsFrequencyAndIsNotAnEviction() {
     LfuCache c(3);
-    (void)c.put("A", "1"); (void)c.put("B", "2"); (void)c.put("C", "3");
-    (void)c.get("B"); (void)c.get("C");                    // A:1 B:2 C:2
+    c.put("A", "1"); c.put("B", "2"); c.put("C", "3");
+    c.get("B"); c.get("C");                    // A:1 B:2 C:2
     CHECK(c.remove("A") && !c.remove("A"));                // removes the whole minimum bucket
     CHECK(c.size() == 2 && c.stats().evictions == 0 && c.checkInvariants());
     CHECK(!c.put("D", "4").evictedKey.has_value());        // free slot, nothing evicted
     CHECK(c.put("E", "5").evictedKey.value() == "D");      // D (freq 1) is the lowest now
     CHECK(c.remove("B"));
-    (void)c.put("B", "again");
+    c.put("B", "again");
     CHECK(c.frequencyOf("B").value() == 1);                // a re-added key starts over
     CHECK(c.checkInvariants());
 }
 
 static void removeFromMiddleOfBucketAndHighest() {
     LfuCache c(4);
-    for (const char* k : {"A", "B", "C", "D"}) (void)c.put(k, "v");
-    (void)c.get("D"); (void)c.get("D");                    // D:3, others 1; bucket1 = C B A
+    for (const char* k : {"A", "B", "C", "D"}) c.put(k, "v");
+    c.get("D"); c.get("D");                    // D:3, others 1; bucket1 = C B A
     CHECK(c.remove("B"));                                  // middle of a bucket
     CHECK(c.remove("D"));                                  // the only entry of the top bucket
     CHECK(keys(c) == "CA" && c.checkInvariants());
@@ -131,8 +131,8 @@ static void removeFromMiddleOfBucketAndHighest() {
 
 static void snapshotOrderAndFrequencies() {
     LfuCache c(4);
-    for (const char* k : {"A", "B", "C", "D"}) (void)c.put(k, std::string("v") + k);
-    (void)c.get("B"); (void)c.get("B"); (void)c.get("C");  // A:1 B:3 C:2 D:1
+    for (const char* k : {"A", "B", "C", "D"}) c.put(k, std::string("v") + k);
+    c.get("B"); c.get("B"); c.get("C");  // A:1 B:3 C:2 D:1
     CHECK(keys(c) == "BCDA");
     const auto fs = c.frequencySnapshot();
     CHECK(fs.size() == 4);
@@ -145,13 +145,13 @@ static void snapshotOrderAndFrequencies() {
 
 static void clearResetsEverything() {
     LfuCache c(2);
-    (void)c.put("A", "1"); (void)c.put("B", "2"); (void)c.put("C", "3");
-    (void)c.get("C"); (void)c.get("zzz");
+    c.put("A", "1"); c.put("B", "2"); c.put("C", "3");
+    c.get("C"); c.get("zzz");
     c.clear();
     CHECK(c.empty() && c.size() == 0 && c.capacity() == 2 && c.snapshot().empty());
     CHECK(c.stats().hits == 0 && c.stats().misses == 0 && c.stats().evictions == 0);
     CHECK(!c.frequencyOf("C").has_value() && c.checkInvariants());
-    (void)c.put("A", "1");
+    c.put("A", "1");
     CHECK(c.frequencyOf("A").value() == 1 && c.size() == 1);
 }
 
