@@ -1,1 +1,22 @@
-# Test targets will be registered here when the Catch2 test suite is introduced.
+# Unit tests: each one is a plain executable that CTest runs
+# (cmake --build build && ctest --test-dir build --output-on-failure).
+#
+# Tests use CHECK() from helpers/check.hpp instead of assert(), so they also fail in
+# Release builds, where NDEBUG removes every assert().
+
+function(cham_add_test name source)
+    add_executable(${name} ${source})
+    target_link_libraries(${name} PRIVATE cham_core)
+    target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    add_test(NAME ${name} COMMAND ${name})
+endfunction()
+
+cham_add_test(cham_list_tests       core/doubly_linked_list_test.cpp)
+cham_add_test(cham_fifo_tests       core/fifo_cache_test.cpp)
+cham_add_test(cham_lru_tests        core/lru_cache_test.cpp)
+cham_add_test(cham_lfu_tests        core/lfu_cache_test.cpp)
+cham_add_test(cham_switch_tests     core/policy_switch_test.cpp)
+cham_add_test(cham_edge_tests       core/edge_cases_test.cpp)
+cham_add_test(cham_alloc_tests      core/alloc_test.cpp)
+cham_add_test(cham_model_tests      core/cache_model_test.cpp)
+cham_add_test(cham_lfu_model_tests  core/lfu_model_test.cpp)
