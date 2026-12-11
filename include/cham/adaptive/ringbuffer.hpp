@@ -10,6 +10,9 @@ namespace cham::adaptive
 
 class RingBuffer 
 {
+        std::vector<std::string> buffer_;
+        std::size_t front_ = 0;
+        std::size_t count_ = 0;
 public:
     explicit RingBuffer(std::size_t capacity);
 
@@ -24,10 +27,6 @@ public:
     [[nodiscard]] std::size_t size() const noexcept;
     [[nodiscard]] std::size_t capacity() const noexcept;
 
-private:
-    std::vector<std::string> buffer_;
-    std::size_t front_ = 0;
-    std::size_t count_ = 0;
 };
 
 } 
