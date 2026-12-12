@@ -39,6 +39,8 @@ target_link_libraries(cham_core INTERFACE cham_options)
 # Adaptive module - Person B
 add_library(cham_adaptive STATIC
     src/adaptive/ringbuffer.cpp
+    src/adaptive/policy_evaluator.cpp
+    src/adaptive/adaptive_cache.cpp
 )
 target_link_libraries(cham_adaptive PUBLIC cham_core)
 
