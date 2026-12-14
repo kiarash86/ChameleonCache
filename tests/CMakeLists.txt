@@ -20,3 +20,54 @@ cham_add_test(cham_edge_tests       core/edge_cases_test.cpp)
 cham_add_test(cham_alloc_tests      core/alloc_test.cpp)
 cham_add_test(cham_model_tests      core/cache_model_test.cpp)
 cham_add_test(cham_lfu_model_tests  core/lfu_model_test.cpp)
+
+
+function(cham_add_workload_test name source)
+    add_executable(${name} ${source})
+    target_link_libraries(${name} PRIVATE cham_workload)
+    target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    add_test(NAME ${name} COMMAND ${name})
+endfunction()
+
+cham_add_workload_test(cham_workload_tests workload/workload_replayer_test.cpp)
+
+cham_add_workload_test(cham_workload_io_tests workload/workload_io_test.cpp)
+
+
+cham_add_workload_test(cham_replayer_tests workload/replayer_test.cpp)
+
+
+cham_add_workload_test(cham_workload_generator_tests workload/workload_generator_test.cpp)
+
+
+add_executable(cham_command_parser_tests
+    cli/command_parser_test.cpp
+    ${PROJECT_SOURCE_DIR}/src/cli/command_parser.cpp
+)
+
+target_include_directories(cham_command_parser_tests PRIVATE
+    ${PROJECT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+add_test(NAME cham_command_parser_tests
+ 
+        COMMAND cham_command_parser_tests)
+
+
+
+        
+add_executable(cham_comparison_report_tests
+    report/comparison_report_test.cpp
+    ${PROJECT_SOURCE_DIR}/src/report/comparison_report.cpp
+)
+
+target_link_libraries(cham_comparison_report_tests PRIVATE cham_core)
+
+target_include_directories(cham_comparison_report_tests PRIVATE
+    ${PROJECT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+add_test(NAME cham_comparison_report_tests
+         COMMAND cham_comparison_report_tests)

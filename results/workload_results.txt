@@ -1,0 +1,162 @@
+ChameleonCache Workload Experiments
+Date: Mon Dec 14 09:50:27 AM +0330 2026
+===================================
+
+Policy: FIFO | Workload: HOTSET
+-----------------------------------
+Welcome to ChameleonCache!
+Type CREATE <capacity> <FIFO|LRU|LFU> to begin.
+cham> Cache created successfully
+cham> Seed set to 42
+cham> Workload generated and replayed successfully
+Total requests: 9900
+Hits: 9900
+Misses: 0
+Evictions: 0
+Hit rate: 100.00%
+cham> Gaborage!
+
+Policy: FIFO | Workload: SCAN
+-----------------------------------
+Welcome to ChameleonCache!
+Type CREATE <capacity> <FIFO|LRU|LFU> to begin.
+cham> Cache created successfully
+cham> Seed set to 42
+cham> Workload generated and replayed successfully
+Total requests: 1000
+Hits: 20
+Misses: 980
+Evictions: 9900
+Hit rate: 2.00%
+cham> Gaborage!
+
+Policy: FIFO | Workload: CHANGING
+-----------------------------------
+Welcome to ChameleonCache!
+Type CREATE <capacity> <FIFO|LRU|LFU> to begin.
+cham> Cache created successfully
+cham> Seed set to 42
+cham> Workload generated and replayed successfully
+Total requests: 9900
+Hits: 9900
+Misses: 0
+Evictions: 100
+Hit rate: 100.00%
+cham> Gaborage!
+
+Policy: LRU | Workload: HOTSET
+-----------------------------------
+Welcome to ChameleonCache!
+Type CREATE <capacity> <FIFO|LRU|LFU> to begin.
+cham> Cache created successfully
+cham> Seed set to 42
+cham> Workload generated and replayed successfully
+Total requests: 9900
+Hits: 9900
+Misses: 0
+Evictions: 0
+Hit rate: 100.00%
+cham> Gaborage!
+
+Policy: LRU | Workload: SCAN
+-----------------------------------
+Welcome to ChameleonCache!
+Type CREATE <capacity> <FIFO|LRU|LFU> to begin.
+cham> Cache created successfully
+cham> Seed set to 42
+cham> Workload generated and replayed successfully
+Total requests: 1000
+Hits: 19
+Misses: 981
+Evictions: 9900
+Hit rate: 1.90%
+cham> Gaborage!
+
+Policy: LRU | Workload: CHANGING
+-----------------------------------
+Welcome to ChameleonCache!
+Type CREATE <capacity> <FIFO|LRU|LFU> to begin.
+cham> Cache created successfully
+cham> Seed set to 42
+cham> Workload generated and replayed successfully
+Total requests: 9900
+Hits: 9900
+Misses: 0
+Evictions: 100
+Hit rate: 100.00%
+cham> Gaborage!
+
+Policy: LFU | Workload: HOTSET
+-----------------------------------
+Welcome to ChameleonCache!
+Type CREATE <capacity> <FIFO|LRU|LFU> to begin.
+cham> Cache created successfully
+cham> Seed set to 42
+cham> Workload generated and replayed successfully
+Total requests: 9900
+Hits: 9900
+Misses: 0
+Evictions: 0
+Hit rate: 100.00%
+cham> Gaborage!
+
+Policy: LFU | Workload: SCAN
+-----------------------------------
+Welcome to ChameleonCache!
+Type CREATE <capacity> <FIFO|LRU|LFU> to begin.
+cham> Cache created successfully
+cham> Seed set to 42
+cham> Workload generated and replayed successfully
+Total requests: 1000
+Hits: 17
+Misses: 983
+Evictions: 9900
+Hit rate: 1.70%
+cham> Gaborage!
+
+Policy: LFU | Workload: CHANGING
+-----------------------------------
+Welcome to ChameleonCache!
+Type CREATE <capacity> <FIFO|LRU|LFU> to begin.
+cham> Cache created successfully
+cham> Seed set to 42
+cham> Workload generated and replayed successfully
+Total requests: 9900
+Hits: 5187
+Misses: 4713
+Evictions: 150
+Hit rate: 52.39%
+cham> Gaborage!
+
+===================================
+All experiments completed.
+
+Policy Comparison on Sample Workload
+-----------------------------------
+Welcome to ChameleonCache!
+Type CREATE <capacity> <FIFO|LRU|LFU> to begin.
+cham> Cache created successfully
+cham> ========== CACHE COMPARISON ==========
+Policy      Hits        Misses      Evictions   Hit Rate
+----------------------------------------------------------
+FIFO        2           2           1           50.00%
+LRU         1           3           1           25.00%
+LFU         1           3           1           25.00%
+======================================
+
+cham> Gaborage!
+
+Policy Comparison on Custom Workload
+-----------------------------------
+Welcome to ChameleonCache!
+Type CREATE <capacity> <FIFO|LRU|LFU> to begin.
+cham> Cache created successfully
+cham> ========== CACHE COMPARISON ==========
+Policy      Hits        Misses      Evictions   Hit Rate
+----------------------------------------------------------
+FIFO        9           4           1           69.23%
+LRU         9           4           1           69.23%
+LFU         13          0           1           100.00%
+======================================
+
+cham> Gaborage!

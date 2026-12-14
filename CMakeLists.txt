@@ -27,10 +27,42 @@ target_include_directories(cham_core INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/inclu
 target_link_libraries(cham_core INTERFACE cham_options)
 add_library(cham_adaptive INTERFACE)
 target_link_libraries(cham_adaptive INTERFACE cham_core)
+
+
+
+
 add_library(cham_workload INTERFACE)
+
+target_sources(cham_workload INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/workload/workload_replayer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/workload/workload_io.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/workload/replayer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/workload/workload_generator.cpp
+
+
+)
+
 target_link_libraries(cham_workload INTERFACE cham_core cham_adaptive)
+
+
+
 add_library(cham_cli INTERFACE)
-target_link_libraries(cham_cli INTERFACE cham_workload cham_adaptive cham_core)
+
+target_sources(cham_cli INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/cli/command_parser.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/cli/command_handler.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/cli/repl.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/report/comparison_report.cpp
+)
+
+target_link_libraries(cham_cli INTERFACE
+    cham_workload
+    cham_adaptive
+    cham_core
+)
+
+
+
 
 add_executable(chameleon src/main.cpp)
 target_link_libraries(chameleon PRIVATE cham_cli)
