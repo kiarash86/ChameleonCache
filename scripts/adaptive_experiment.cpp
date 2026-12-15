@@ -184,7 +184,7 @@ static void sweepHeader()
         <<' '<<setw(12)<<"evaluations"<<' '<<setw(9)<<"switches"<<endl;
 }
 
-/////////////////////////////////////////////////////
+/////////////////////////////////////////////////
 // the callback prints a line every time the policy changes
 static void showChanges(const vector<string> &seq)
 {
