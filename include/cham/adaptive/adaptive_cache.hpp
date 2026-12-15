@@ -31,7 +31,7 @@ class AdaptiveCache : public cham::core::ICache
     private:
         AdaptiveConfig config_;
         RingBuffer window_;
-        std::unique_ptr<cham::core::ICache> active_;   // the real cache
+        std::unique_ptr<cham::core::ICache> active_;   // the real cache is in top
         cham::core::CacheStats stats_;                 // copy of its numbers (stays valid after a switch)
         std::uint64_t gets_=0;
         std::uint64_t evaluations_=0;
