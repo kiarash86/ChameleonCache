@@ -1,79 +1,79 @@
+// rolling window (circular array)
 #include "cham/adaptive/ringbuffer.hpp"
 
 #include <stdexcept>
 
-namespace cham::adaptive 
+using namespace std;
+
+namespace cham::adaptive
 {
 
-RingBuffer::RingBuffer(std::size_t capacity)
-    : buffer_(capacity) {
-    if (capacity == 0) {
-        throw std::invalid_argument(
-            "RingBuffer capacity must be positive");
-    }
+//////////////////////////////////////////////////////////
+RingBuffer::RingBuffer(size_t capacity)
+    : buffer_(capacity)
+{
+    if(capacity==0)
+        throw invalid_argument("RingBuffer capacity must be positive");
 }
 
-void RingBuffer::push(const std::string& key) 
+//////////////////////////////////////////////////////////
+void RingBuffer::push(const string &key)
 {
-    if (count_ < buffer_.size()) 
+    size_t n=buffer_.size();
+
+    if(count_<n)                            // there is a free place
     {
-        const std::size_t index =
-            (front_ + count_) % buffer_.size();
-
-        buffer_[index] = key;
-        ++count_;
-    } else
-     {
-        buffer_[front_] = key;
-        front_ = (front_ + 1) % buffer_.size();
+        buffer_[(front_+count_)%n]=key;
+        count_++;
+    }
+    else                                    // full : the oldest key is replaced
+    {
+        buffer_[front_]=key;
+        front_=(front_+1)%n;
     }
 }
 
-std::vector<std::string> RingBuffer::toVector() const
- {
-    std::vector<std::string> result;
-    result.reserve(count_);
+//////////////////////////////////////////////////////////
+vector<string> RingBuffer::toVector() const
+{
+    vector<string> result;
+    size_t i;
 
-    for (std::size_t i = 0; i < count_; ++i)
-     {
-        const std::size_t index =
-            (front_ + i) % buffer_.size();
-
-        result.push_back(buffer_[index]);
-    }
+    for(i=0;i<count_;i++)
+        result.push_back(buffer_[(front_+i)%buffer_.size()]);
 
     return result;
 }
 
-void RingBuffer::clear() 
+//////////////////////////////////////////////////////////
+void RingBuffer::clear()
 {
-    for (auto& key : buffer_)
-     {
-        key.clear();
-    }
-
-    front_ = 0;
-    count_ = 0;
+    front_=0;
+    count_=0;
 }
 
-bool RingBuffer::isEmpty() const noexcept 
+//////////////////////////////////////////////////////////
+bool RingBuffer::isEmpty() const
 {
-    return count_ == 0;
+    return count_==0;
 }
 
-bool RingBuffer::isFull() const noexcept 
+//////////////////////////////////////////////////////////
+bool RingBuffer::isFull() const
 {
-    return count_ == buffer_.size();
+    return count_==buffer_.size();
 }
 
-std::size_t RingBuffer::size() const noexcept
- {
+//////////////////////////////////////////////////////////
+size_t RingBuffer::size() const
+{
     return count_;
 }
 
-std::size_t RingBuffer::capacity() const noexcept 
+//////////////////////////////////////////////////////////
+size_t RingBuffer::capacity() const
 {
     return buffer_.size();
 }
 
-} 
+}
