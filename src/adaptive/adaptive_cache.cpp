@@ -17,19 +17,13 @@ namespace cham::adaptive
 {
 
 //////////////////////////////////////////////////////////
-const AdaptiveConfig &AdaptiveCache::checkedConfig(const AdaptiveConfig &config)
-{
-    config.validate();
-    return config;
-}
-
-//////////////////////////////////////////////////////////
 AdaptiveCache::AdaptiveCache(size_t capacity,const AdaptiveConfig &config)
-    : config_(checkedConfig(config)),
-      window_(config_.windowSize),
-      active_(CacheFactory::create(config_.initialPolicy,capacity))
+    : config_(config),
+      window_(config.windowSize),
+      active_(CacheFactory::create(config.initialPolicy,capacity))
 {
-    syncStats();
+    config_.validate();         // W, E and the first policy must be right
+    stats_=active_->stats();
 }
 
 //////////////////////////////////////////////////////////
@@ -41,9 +35,10 @@ optional<string> AdaptiveCache::get(const string &key)
 
     window_.push(key);          // only GET keys are saved
     gets_++;
-    syncStats();
+    stats_=active_->stats();
 
-    if(isEvaluationTime())
+    // first evaluation at GET number W, then at W+E, W+2E, ...
+    if(gets_>=config_.windowSize && (gets_-config_.windowSize)%config_.interval==0)
         evaluate();
 
     return value;
@@ -55,7 +50,7 @@ PutResult AdaptiveCache::put(const string &key,const string &value)
     PutResult r;
 
     r=active_->put(key,value);  // not saved in the window
-    syncStats();
+    stats_=active_->stats();
 
     return r;
 }
@@ -66,7 +61,7 @@ bool AdaptiveCache::remove(const string &key)
     bool removed;
 
     removed=active_->remove(key);   // not saved in the window
-    syncStats();
+    stats_=active_->stats();
 
     return removed;
 }
@@ -84,7 +79,7 @@ void AdaptiveCache::clear()
     switches_=0;
     lastEvaluation_.reset();
 
-    syncStats();
+    stats_=active_->stats();
 }
 
 //////////////////////////////////////////////////////////
@@ -135,7 +130,7 @@ void AdaptiveCache::setPolicy(PolicyType policy)
         return;
 
     active_=CacheFactory::convert(*active_,policy);
-    syncStats();
+    stats_=active_->stats();
 }
 
 //////////////////////////////////////////////////////////
@@ -145,43 +140,33 @@ void AdaptiveCache::setSwitchCallback(SwitchCallback callback)
 }
 
 //////////////////////////////////////////////////////////
-uint64_t AdaptiveCache::gets() const noexcept
+uint64_t AdaptiveCache::gets() const
 {
     return gets_;
 }
 
 //////////////////////////////////////////////////////////
-uint64_t AdaptiveCache::evaluations() const noexcept
+uint64_t AdaptiveCache::evaluations() const
 {
     return evaluations_;
 }
 
 //////////////////////////////////////////////////////////
-uint64_t AdaptiveCache::switches() const noexcept
+uint64_t AdaptiveCache::switches() const
 {
     return switches_;
 }
 
 //////////////////////////////////////////////////////////
-const optional<EvaluationResult> &AdaptiveCache::lastEvaluation() const noexcept
+const optional<EvaluationResult> &AdaptiveCache::lastEvaluation() const
 {
     return lastEvaluation_;
 }
 
 //////////////////////////////////////////////////////////
-const AdaptiveConfig &AdaptiveCache::config() const noexcept
+const AdaptiveConfig &AdaptiveCache::config() const
 {
     return config_;
-}
-
-//////////////////////////////////////////////////////////
-// first evaluation at GET number W, then at W+E, W+2E, ...
-bool AdaptiveCache::isEvaluationTime() const
-{
-    if(gets_<config_.windowSize)
-        return false;
-
-    return (gets_-config_.windowSize)%config_.interval==0;
 }
 
 //////////////////////////////////////////////////////////
@@ -204,12 +189,6 @@ void AdaptiveCache::evaluate()
 
     if(onSwitch_)
         onSwitch_(old,r.winner,r);
-}
-
-//////////////////////////////////////////////////////////
-void AdaptiveCache::syncStats()
-{
-    stats_=active_->stats();
 }
 
 }
