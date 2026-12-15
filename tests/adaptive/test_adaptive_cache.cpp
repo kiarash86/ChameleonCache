@@ -60,6 +60,8 @@ int main()
         CHECK(cache.config().windowSize==100);
         CHECK(cache.config().interval==25);
         CHECK(cache.capacity()==3);
+
+
         CHECK(cache.empty());
         CHECK(!cache.stats().hitRate().has_value());     // N/A before the first GET
         CHECK(cache.switches()==0);
@@ -131,6 +133,7 @@ int main()
         for(i=0;i<50;i++)
         {
             cache.put("k"+to_string(i),"v");
+
             cache.remove("k"+to_string(i));
         }
         CHECK(cache.gets()==0);
@@ -311,6 +314,8 @@ int main()
 
         cache.setPolicy(PolicyType::LRU);
         cache.put("A","1");
+
+
         cache.put("B","2");
         cache.put("C","3");
         cache.get("A");                         // order : A C B
@@ -367,6 +372,7 @@ int main()
     // long random run : counters follow the formula, size stays inside the capacity
     {
         const size_t W=20;
+
         const size_t E=7;
         AdaptiveCache cache(4,makeConfig(W,E));
         mt19937_64 rng(12345);
@@ -382,6 +388,7 @@ int main()
             if(what<3)
             {
                 cache.get(key);
+
                 myGets++;
             }
             else if(what==3)
@@ -391,11 +398,13 @@ int main()
 
             CHECK(cache.size()<=cache.capacity());
             CHECK(cache.gets()==myGets);
+
             CHECK(cache.stats().requests()==myGets);
 
             expected=myGets<W ? 0 : (myGets-W)/E+1;
 
             CHECK(cache.evaluations()==expected);
+
             CHECK(cache.switches()<=cache.evaluations());
         }
     }
