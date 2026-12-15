@@ -27,7 +27,7 @@ class RingBuffer
         void clear();
 
         bool isEmpty() const;
-        bool isFull() const;
+        bool isFull() const ;
         std::size_t size() const;
         std::size_t capacity() const;
 };
