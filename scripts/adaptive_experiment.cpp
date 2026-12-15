@@ -92,10 +92,10 @@ static vector<string> changingHotSet()
     vector<string> v;
     mt19937_64 rng(SEED);
 
-    addHotSet(v,N/4,rng,"A");
-    addRingWalk(v,N/4,rng,"B");
-    addHotSet(v,N/4,rng,"C");
-    addRingWalk(v,N-3*(N/4),rng,"D");
+    addHotSet(v , N/4 , rng ,"A");
+    addRingWalk(v, N/4, rng ,"B");
+    addHotSet(v , N/4 , rng ,"C");
+    addRingWalk(v, N-3*(N/4) , rng ,"D");
 
     return v;
 }
@@ -154,8 +154,8 @@ static void compare(const string &name,const vector<string> &seq)
     run(lru,seq);
     run(adaptive,seq);
 
-    printRow(name,"FIFO",fifo,"-","-");
-    printRow(name,"LRU",lru,"-","-");
+    printRow(name,"FIFO", fifo ,"-","-");
+    printRow(name,"LRU", lru ,"-","-");
     printRow(name,"ADAPTIVE",adaptive,to_string(adaptive.evaluations()),
              to_string(adaptive.switches()));
 }
@@ -177,14 +177,14 @@ static void sweepRow(size_t w,size_t e,const vector<string> &seq)
         <<' '<<setw(12)<<cache.evaluations()<<' '<<setw(9)<<cache.switches()<<endl;
 }
 
-//////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////
 static void sweepHeader()
 {
     cout<<right<<setw(6)<<"W"<<' '<<setw(6)<<"E"<<' '<<setw(8)<<"hit%"
         <<' '<<setw(12)<<"evaluations"<<' '<<setw(9)<<"switches"<<endl;
 }
 
-//////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////
 // the callback prints a line every time the policy changes
 static void showChanges(const vector<string> &seq)
 {
