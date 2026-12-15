@@ -85,7 +85,7 @@ static vector<string> sequentialScan()
     return v;
 }
 
-//////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////
 // 4 parts with new keys : hot set, ring walk, hot set, ring walk
 static vector<string> changingHotSet()
 {
