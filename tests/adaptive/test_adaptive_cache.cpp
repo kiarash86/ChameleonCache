@@ -79,7 +79,7 @@ int main()
         CHECK_THROWS(AdaptiveCache(2,makeConfig(5,5,PolicyType::LFU)),invalid_argument);
     }
 
-    /////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////
     // first evaluation exactly at GET number W, the next ones every E
     {
         AdaptiveCache cache(2,makeConfig(4,2));
