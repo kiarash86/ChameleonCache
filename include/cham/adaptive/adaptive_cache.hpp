@@ -17,7 +17,7 @@
 namespace cham::adaptive
 {
 
-//////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////
 // It owns a real cache (fifo or lru) and gives every operation to it.
 // Only GET keys go into the window. At GET number W, and then after
 // every e new gets, the window is the best a tested on two shadow caches and the
@@ -26,9 +26,7 @@ class AdaptiveCache : public cham::core::ICache
 {
     public:
         // called when the policy changes : old policy, new policy, the evaluation
-        using SwitchCallback=std::function<void(cham::core::PolicyType,
-                                                cham::core::PolicyType,
-                                                const EvaluationResult &)>;
+        using SwitchCallback=std::function<void(cham::core::PolicyType,cham::core::PolicyType,const EvaluationResult &)>;
 
     private:
         AdaptiveConfig config_;
