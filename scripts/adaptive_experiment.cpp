@@ -1,8 +1,6 @@
 // Simple experiment : FIFO vs LRU vs Adaptive, and the effect of W and E
 //
-// build and run (from the project folder):
-//   g++ -std=c++17 -O2 -Iinclude scripts/adaptive_experiment.cpp src/adaptive/ringbuffer.cpp src/adaptive/policy_evaluator.cpp src/adaptive/adaptive_cache.cpp -o adaptive_experiment
-//
+// build and run (from the proect folder):
 // All numbers of the report must come from the output of this program.
 // The same seed gives the same requests, so the numbers do not change.
 // Hit and Miss are counted only for GET, after a miss the key is put in the cache.
