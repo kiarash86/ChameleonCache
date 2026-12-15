@@ -52,6 +52,9 @@ target_link_libraries(cham_cli INTERFACE cham_workload cham_adaptive cham_core)
 
 add_executable(chameleon src/main.cpp)
 target_link_libraries(chameleon PRIVATE cham_cli)
+# Experiment of the adaptive policy (Person B): FIFO vs LRU vs Adaptive, effect of W and E
+add_executable(adaptive_experiment scripts/adaptive_experiment.cpp)
+target_link_libraries(adaptive_experiment PRIVATE cham_adaptive)
 
 if(CHAM_BUILD_TESTS)
     enable_testing()
