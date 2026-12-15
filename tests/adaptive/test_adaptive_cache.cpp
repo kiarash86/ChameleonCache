@@ -77,7 +77,7 @@ int main()
         CHECK_THROWS(AdaptiveCache(2,makeConfig(5,5,PolicyType::LFU)),invalid_argument);
     }
 
-    //////////////////////////////////////////////////////
+    /////////////////////////////////////////////////////
     // first evaluation exactly at GET number W, the next ones every E
     {
         AdaptiveCache cache(2,makeConfig(4,2));
@@ -103,7 +103,7 @@ int main()
         CHECK(cache.gets()==8);
     }
 
-    //////////////////////////////////////////////////////
+    /////////////////////////////////////////////////////////////
     // default numbers : GET 100, then 125
     {
         AdaptiveCache cache(5);
@@ -124,7 +124,7 @@ int main()
     }
 
     //////////////////////////////////////////////////////
-    // PUT and REMOVE are not saved in the window
+    // PUT and remove are not saved in the window
     {
         AdaptiveCache cache(2,makeConfig(3,3));
 
@@ -140,14 +140,14 @@ int main()
         cache.put("b","1");
         cache.get("b");
         cache.remove("b");
-        CHECK(cache.evaluations()==0);          // only 2 GETs so far
+        CHECK(cache.evaluations()==0);          // only 2 gets so far
 
         cache.get("c");
-        CHECK(cache.evaluations()==1);          // the third GET (not the third operation)
+        CHECK(cache.evaluations()==1);          // the third get (not the third operation)
     }
 
     //////////////////////////////////////////////////////
-    // policy change : window 1 2 1 3 1 2, capacity 2, FIFO at the start -> LRU wins
+    // policy change : window 1 2 1 3 1 2, capacity 2, fifo at the start lru wins
     {
         AdaptiveCache cache(2,makeConfig(6,3));
         const char *keys[]={"1","2","1","3","1","2"};
