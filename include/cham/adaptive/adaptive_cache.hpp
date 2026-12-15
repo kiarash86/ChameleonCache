@@ -18,7 +18,7 @@ namespace cham::adaptive
 {
 
 //////////////////////////////////////////////////////////
-// It owns a real cache (FIFO or LRU) and gives every operation to it.
+// It owns a real cache (fifo or lru) and gives every operation to it.
 // Only GET keys go into the window. At GET number W, and then after
 // every E new GETs, the window is the best a tested on two shadow caches and the
 // better policy is used.
