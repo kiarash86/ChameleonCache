@@ -23,9 +23,7 @@ namespace cham::adaptive
 class AdaptiveCache final : public cham::core::ICache
 {
     public:
-        using SwitchCallback=std::function<void(cham::core::PolicyType from,
-                                                cham::core::PolicyType to,
-                                                const EvaluationResult &)>;
+        using SwitchCallback=std::function<void(cham::core::PolicyType from,cham::core::PolicyType to,const EvaluationResult &)>;
 
     private:
         AdaptiveConfig config_;
