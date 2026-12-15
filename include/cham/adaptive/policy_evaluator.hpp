@@ -32,9 +32,7 @@ class PolicyEvaluator
         // capacity: capacity of the real cache (shadows have the same)
         // current : policy of the real cache (FIFO or LRU),
         //it stays the winner when the hits are equal
-        [[nodiscard]] static EvaluationResult evaluate(const std::vector<std::string> &window,
-                                                       std::size_t capacity,
-                                                       cham::core::PolicyType current);
+        [[nodiscard]] static EvaluationResult evaluate(const std::vector<std::string> &window,std::size_t capacity,cham::core::PolicyType current);
 };
 
 }
