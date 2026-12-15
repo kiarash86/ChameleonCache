@@ -13,9 +13,7 @@ namespace cham::adaptive
 {
 
 //////////////////////////////////////////////////////////
-EvaluationResult PolicyEvaluator::evaluate(const vector<string> &window,
-                                           size_t capacity,
-                                           PolicyType current)
+EvaluationResult PolicyEvaluator::evaluate(const vector<string> &window,size_t capacity,PolicyType current)
 {
     EvaluationResult r;
     size_t i;
