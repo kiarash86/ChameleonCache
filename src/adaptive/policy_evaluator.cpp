@@ -27,7 +27,7 @@ EvaluationResult PolicyEvaluator::evaluate(const vector<string> &window,
     FifoCache shadowFifo(capacity);
     LruCache shadowLru(capacity);
 
-    // both get the same keys in the same order
+    // both get in the head the same keys in the same order
     // after a miss we put the key (cache-aside), otherwise a shadow
     // stays empty and never gets a hit
     for(i=0;i<window.size();i++)
