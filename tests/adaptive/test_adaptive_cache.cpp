@@ -216,7 +216,7 @@ int main()
     {
         AdaptiveCache cache(2,makeConfig(4,2));
 
-        for(i=0;i<10;i++)                       // 10 GETs, all misses, 4 evaluations
+        for(i=0;i<10;i++)                       // 10 gets, all misses, 4 evaluations
             cache.get("k"+to_string(i));
 
         CHECK(cache.evaluations()==4);
@@ -320,7 +320,7 @@ int main()
     }
 
     //////////////////////////////////////////////////////
-    // CLEAR starts from zero but keeps the policy
+    // clear starts from zero but keeps the policy
     {
         AdaptiveCache cache(2,makeConfig(3,3));
 
