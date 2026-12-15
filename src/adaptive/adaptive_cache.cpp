@@ -16,7 +16,7 @@ using cham::core::PutResult;
 namespace cham::adaptive
 {
 
-//////////////////////////////////////////////////////////
+////////////////////////////////////////////////////
 AdaptiveCache::AdaptiveCache(size_t capacity,const AdaptiveConfig &config)
     : config_(config),
       window_(config.windowSize),
@@ -37,7 +37,7 @@ optional<string> AdaptiveCache::get(const string &key)
     gets_++;
     stats_=active_->stats();
 
-    // first evaluation at GET number W, then at W+E, W+2E, ...
+    // first evaluation at GET number W, then at W + E, W + 2E
     if(gets_>=config_.windowSize && (gets_-config_.windowSize)%config_.interval==0)
         evaluate();
 
@@ -66,7 +66,7 @@ bool AdaptiveCache::remove(const string &key)
     return removed;
 }
 
-//////////////////////////////////////////////////////////
+///////////////////////////////////////\\\\/////////////////////
 // everything starts again from zero
 // the policy stays (it is a mode, not data)
 void AdaptiveCache::clear()
