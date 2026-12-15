@@ -38,5 +38,21 @@ Initial decisions (to be confirmed by all team members):
     effect and the result may be ignored, e.g. when a shadow cache replays requests.
 20. A capacity typed by the user must go through `CacheFactory::checkedCapacity(long long)`
     before it becomes a std::size_t, so that "-1" is rejected instead of wrapping around.
+21. Adaptive module (person B): `AdaptiveCache::policy()` returns `ADAPTIVE`; the FIFO/LRU policy
+    that is really used now is `activePolicy()`.
+22. Evaluation time: the first evaluation happens exactly at GET number W, then at W+E, W+2E, ...
+    (`(gets - W) % E == 0`). PUT and REMOVE are not saved in the window and do not count.
+23. A policy change builds a new cache with `CacheFactory::convert`, so entries, their order and
+    the statistics are kept. It costs O(capacity) (the project text says O(1); report this
+    difference). The new cache is built first, so if it throws nothing has changed.
+24. `AdaptiveCache` keeps its own copy of the statistics (`stats_`), refreshed after every
+    operation, so a `const CacheStats&` taken by the caller stays valid after a policy change.
+25. `PolicyEvaluator::evaluate(window, capacity, current)` is a pure function: two new empty
+    shadows (FIFO, LRU), cache-aside replay with the dummy value "1", winner = more hits
+    (both get the same number of GETs, so this equals the hit rate); equal hits keep `current`.
+26. `AdaptiveCache::clear()` empties the cache and the window and resets W/E counters, the
+    last evaluation and the statistics. The active policy is kept (a mode, not data).
+27. `setPolicy()` (manual change) is not counted in `switches()`; only changes decided by an
+    evaluation are counted. `evaluations()` and `switches()` are kept for the Changing Hot Set report.
 
 Review and approve these decisions during the team's interface-design session.
