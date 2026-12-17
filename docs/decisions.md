@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Status on 2026-12-18: items 1-22 and 24-31 are decided. Item 23 is kept as is and
+Status on 2026-12-18: items 1-22 and 24-32 are decided. Item 23 is kept as is and
 still to be checked.
 The team should still read the list once together (see the end of the file).
 
@@ -69,6 +69,11 @@ The team should still read the list once together (see the end of the file).
     automated tests and a section in the report.
 31. Using HTML, CSS and JavaScript for the front end needs the instructor's approval.
     Status: approved by the instructor (recorded 2026-12-18, as reported by the team).
+32. `AdaptiveCache::get()` is all-or-nothing: the copy of the key for the window and the real GET
+    come first, and storing the key in the window cannot throw. If memory runs out during an
+    evaluation, that evaluation is skipped as a whole (nothing changes, it is not counted in
+    `evaluations()`), the GET still succeeds, and the next evaluation happens after E more GETs.
+    Checked by fault injection in tests/adaptive/test_adaptive_alloc.cpp.
 
 Open point: item 23 (cost of policy switching).
 Review these decisions together in the next team meeting.
