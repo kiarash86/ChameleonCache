@@ -28,3 +28,6 @@ target_link_libraries(cham_policy_evaluator_tests PRIVATE cham_adaptive)
 
 cham_add_test(cham_adaptive_cache_tests adaptive/test_adaptive_cache.cpp)
 target_link_libraries(cham_adaptive_cache_tests PRIVATE cham_adaptive)
+
+cham_add_test(cham_adaptive_alloc_tests adaptive/test_adaptive_alloc.cpp)
+target_link_libraries(cham_adaptive_alloc_tests PRIVATE cham_adaptive)
