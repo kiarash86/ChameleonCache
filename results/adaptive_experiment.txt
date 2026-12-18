@@ -1,0 +1,48 @@
+seed=1  capacity=6  requests=4000  (W=100, E=25)
+
+workload           mode         hits  misses     hit% evictions  evaluations  switches
+Repeated Hot Set   FIFO         2321    1679    58.02      1673            -         -
+Repeated Hot Set   LRU          2658    1342    66.45      1336            -         -
+Repeated Hot Set   ADAPTIVE     2651    1349    66.28      1343          157         1
+Sequential Scan    FIFO         2661    1339    66.53      1333            -         -
+Sequential Scan    LRU          2661    1339    66.53      1333            -         -
+Sequential Scan    ADAPTIVE     2661    1339    66.53      1333          157         0
+Changing Hot Set   FIFO         2518    1482    62.95      1476            -         -
+Changing Hot Set   LRU          2581    1419    64.53      1413            -         -
+Changing Hot Set   ADAPTIVE     2675    1325    66.88      1319          157        14
+
+Changing Hot Set, effect of W (E=25)
+     W      E     hit%  evaluations  switches
+    10     25    63.83          160         1
+    20     25    66.97          160         8
+    50     25    66.05          159        12
+   100     25    66.88          157        14
+   200     25    64.30          153        16
+   400     25    67.75          145        26
+
+Changing Hot Set, effect of E (W=100)
+     W      E     hit%  evaluations  switches
+   100      1    71.78         3901       122
+   100      5    64.17          781        32
+   100     10    64.45          391        22
+   100     25    66.88          157        14
+   100     50    64.15           79        10
+   100    100    65.65           40         6
+   100    200    64.03           20         4
+
+Changing Hot Set, every policy change (parts of 1000 GETs)
+GET   100  part 1  FIFO -> LRU   (shadow FIFO hits=59, shadow LRU hits=65)
+GET  1025  part 2  LRU -> FIFO   (shadow FIFO hits=61, shadow LRU hits=60)
+GET  1125  part 2  FIFO -> LRU   (shadow FIFO hits=61, shadow LRU hits=66)
+GET  1150  part 2  LRU -> FIFO   (shadow FIFO hits=81, shadow LRU hits=66)
+GET  1175  part 2  FIFO -> LRU   (shadow FIFO hits=65, shadow LRU hits=68)
+GET  1250  part 2  LRU -> FIFO   (shadow FIFO hits=70, shadow LRU hits=55)
+GET  1550  part 2  FIFO -> LRU   (shadow FIFO hits=62, shadow LRU hits=67)
+GET  1600  part 2  LRU -> FIFO   (shadow FIFO hits=82, shadow LRU hits=73)
+GET  1900  part 2  FIFO -> LRU   (shadow FIFO hits=55, shadow LRU hits=60)
+GET  1925  part 2  LRU -> FIFO   (shadow FIFO hits=72, shadow LRU hits=54)
+GET  1950  part 2  FIFO -> LRU   (shadow FIFO hits=57, shadow LRU hits=62)
+GET  1975  part 2  LRU -> FIFO   (shadow FIFO hits=81, shadow LRU hits=64)
+GET  2075  part 3  FIFO -> LRU   (shadow FIFO hits=50, shadow LRU hits=57)
+GET  3275  part 4  LRU -> FIFO   (shadow FIFO hits=81, shadow LRU hits=63)
+evaluations=157  policy changes=14

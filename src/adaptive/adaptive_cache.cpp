@@ -3,7 +3,6 @@
 
 #include "cham/core/cache_factory.hpp"
 
-#include <new>
 #include <stdexcept>
 #include <utility>
 
@@ -18,41 +17,29 @@ namespace cham::adaptive
 {
 
 ////////////////////////////////////////////////////
-// W, E and the first policy are checked before anything is built, so a wrong
-// config always gives its own clear message
-static const AdaptiveConfig &checked(const AdaptiveConfig &config)
-{
-    config.validate();
-
-    return config;
-}
-
-////////////////////////////////////////////////////
 AdaptiveCache::AdaptiveCache(size_t capacity,const AdaptiveConfig &config)
-    : config_(checked(config)),
-      window_(config_.windowSize),
-      active_(CacheFactory::create(config_.initialPolicy,capacity))
+    : config_(config),
+      window_(config.windowSize),
+      active_(CacheFactory::create(config.initialPolicy,capacity))
 {
+    config_.validate();         // W, E and the first policy must be right
     stats_=active_->stats();
 }
 
 //////////////////////////////////////////////////////////
-// all or nothing : the two steps that can run out of memory (the copy of the key
-// and the real GET) come first, everything after them cannot throw
 optional<string> AdaptiveCache::get(const string &key)
 {
-    string saved(key);          // may throw : nothing has changed yet
     optional<string> value;
 
-    value=active_->get(key);    // may throw, but only before it changes anything
+    value=active_->get(key);
 
-    window_.push(move(saved));  // only GET keys are saved (cannot throw)
+    window_.push(key);          // only GET keys are saved
     gets_++;
     stats_=active_->stats();
 
     // first evaluation at GET number W, then at W + E, W + 2E
     if(gets_>=config_.windowSize && (gets_-config_.windowSize)%config_.interval==0)
-        evaluate();             // does not throw when memory runs out (see evaluate)
+        evaluate();
 
     return value;
 }
@@ -183,26 +170,13 @@ const AdaptiveConfig &AdaptiveCache::config() const
 }
 
 ///////////////////////////////////////////////\\\\\\///////////
-// If memory runs out, this evaluation is skipped : nothing changes, it is not counted
-// and the next one happens after E more GETs. The GET that asked for it is already done.
 void AdaptiveCache::evaluate()
 {
     PolicyType old;
     EvaluationResult r;
 
     old=active_->policy();
-
-    try
-    {
-        r=PolicyEvaluator::evaluate(window_.toVector(),active_->capacity(),old);
-
-        if(r.winner!=old)       // equal hits : the winner is the current policy
-            setPolicy(r.winner);
-    }
-    catch(const bad_alloc &)
-    {
-        return;
-    }
+    r=PolicyEvaluator::evaluate(window_.toVector(),active_->capacity(),old);
 
     evaluations_++;
     lastEvaluation_=r;
@@ -210,6 +184,7 @@ void AdaptiveCache::evaluate()
     if(r.winner==old)           // same policy or equal hits : no change
         return;
 
+    setPolicy(r.winner);
     switches_++;
 
     if(onSwitch_)

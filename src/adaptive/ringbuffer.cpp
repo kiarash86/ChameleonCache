@@ -2,7 +2,6 @@
 #include "cham/adaptive/ringbuffer.hpp"
 
 #include <stdexcept>
-#include <utility>
 
 using namespace std;
 
@@ -18,18 +17,18 @@ RingBuffer::RingBuffer(size_t capacity)
 }
 
 //////////////////////////////////////////////////////////
-void RingBuffer::push(string key) noexcept
+void RingBuffer::push(const string &key)
 {
     size_t n=buffer_.size();
 
     if(count_<n)                            // there is a free place
     {
-        buffer_[(front_+count_)%n]=move(key);
+        buffer_[(front_+count_)%n]=key;
         count_++;
     }
     else                                    // full : the oldest key is replaced
     {
-        buffer_[front_]=move(key);
+        buffer_[front_]=key;
         front_=(front_+1)%n;
     }
 }
