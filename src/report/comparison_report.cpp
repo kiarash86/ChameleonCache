@@ -7,9 +7,10 @@ namespace cham::report {
 
 void ComparisonReport::addResult(
     cham::core::PolicyType policy,
-    const cham::core::CacheStats& stats
+    const cham::core::CacheStats& stats,
+    std::optional<std::uint64_t> switches
 ) {
-    results_.push_back({policy, stats});
+    results_.push_back({policy, stats, switches});
 }
 
 const std::vector<PolicyResult>&
@@ -20,12 +21,13 @@ ComparisonReport::results() const noexcept {
 std::string ComparisonReport::toString() const {
     std::ostringstream output;
 
-    output << "\n========== Cache Comparison ==========\n";
+    output << "\n============== Cache Comparison ==============\n";
     output << std::left
            << std::setw(12) << "Policy"
            << std::setw(12) << "Hits"
            << std::setw(12) << "Misses"
            << std::setw(12) << "Evictions"
+           << std::setw(12) << "Switches"
            << "Hit Rate\n";
 
     for (const auto& result : results_) {
@@ -52,6 +54,11 @@ std::string ComparisonReport::toString() const {
                << std::setw(12) << result.stats.misses
                << std::setw(12) << result.stats.evictions;
 
+        if (result.switches.has_value())
+            output << std::setw(12) << *result.switches;
+        else
+            output << std::setw(12) << "-";
+
         const auto rate = result.stats.hitRate();
 
         if (rate.has_value()) {
@@ -64,7 +71,7 @@ std::string ComparisonReport::toString() const {
         output << '\n';
     }
 
-    output << "======================================\n";
+    output << "==============================================\n";
 
     return output.str();
 }

@@ -58,3 +58,12 @@ target_link_libraries(cham_mode_command_tests PRIVATE cham_cli)
 
 cham_add_test(cham_compare_command_tests cli/test_compare_command.cpp)
 target_link_libraries(cham_compare_command_tests PRIVATE cham_cli)
+
+cham_add_test(cham_create_stats_tests cli/test_create_stats.cpp)
+target_link_libraries(cham_create_stats_tests PRIVATE cham_cli)
+
+cham_add_test(cham_display_seed_tests cli/test_display_seed.cpp)
+target_link_libraries(cham_display_seed_tests PRIVATE cham_cli)
+
+cham_add_test(cham_mode_adaptive_tests cli/test_mode_adaptive.cpp)
+target_link_libraries(cham_mode_adaptive_tests PRIVATE cham_cli)
