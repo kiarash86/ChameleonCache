@@ -14,4 +14,4 @@ Experiment automation and optional plotting helpers belong here.
   The times depend on the machine; the growth with the capacity is what matters.
 - `plot_results.cpp`: reads `results/adaptive_experiment.csv` and writes the SVG charts to `docs/report/charts/`.
 - `run_experiments.sh`: builds and runs the adaptive experiment, the charts and the core benchmark in one go.
-  Run it from anywhere; results go to `results/`.
+  Run it from anywhere; results go to `results/`. It defaults to one core-benchmark repeat for a quicker complete run; pass `5` for best-of-five, and set `BUILD_JOBS` to control CMake parallelism.

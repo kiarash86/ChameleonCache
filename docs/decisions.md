@@ -1,8 +1,7 @@
 # Architecture Decision Records
 
-Status on 2026-12-18: items 1-22 and 24-39 are decided. Item 23 is kept as is and
-still to be checked.
-The team should still read the list once together (see the end of the file).
+Status on 2026-12-18: items 1-42 are recorded decisions. Item 23 was closed by item 39.
+The team should still review the list together (see the end of the file).
 
 
 1. List order: front is newest/MRU; back is the next eviction candidate.
@@ -73,11 +72,12 @@ The team should still read the list once together (see the end of the file).
     counts in REPLAY come from GET only (same rule as item 7).
 29. `CREATE n` needs only the capacity; the policy defaults to FIFO. A policy can be given as an
     optional second word (`FIFO`, `LRU`, `LFU`, `ADAPTIVE`) and changed later with `MODE`.
-30. Bonus, second category (15 points): the local web app (GUI), instead of CSV and charts.
-    The cache logic stays in C++; the web page only shows state and sends requests. The GUI needs
-    automated tests and a section in the report.
-31. Using HTML, CSS and JavaScript for the front end needs the instructor's approval.
-    Status: approved by the instructor (recorded 2026-12-18, as reported by the team).
+30. Bonus, second category (15 points): the available alternatives are a local web app (GUI)
+    or CSV output and charts. The implemented project option is CSV output plus SVG charts;
+    the GUI alternative is not implemented. The CSV is produced by `adaptive_experiment` and
+    consumed by `plot_results` (see `docs/report/cli-workloads.md`).
+31. HTML/CSS/JavaScript approval was recorded by the team, but does not indicate that a GUI
+    was delivered; the selected implemented alternative is CSV and SVG charts (item 30).
 32. `AdaptiveCache::get()` is all-or-nothing: the copy of the key for the window and the real GET
     come first, and storing the key in the window cannot throw. If memory runs out during an
     evaluation, that evaluation is skipped as a whole (nothing changes, it is not counted in

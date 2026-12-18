@@ -7,7 +7,7 @@ A C++17 cache engine implementing FIFO, LRU, LFU and an adaptive replacement pol
 - **core** (list, FIFO, LRU, LFU, policy conversion): implemented and tested.
 - **adaptive** (ring buffer, policy evaluator, adaptive cache, W/E experiment): implemented and tested.
 - **workload** (generators, file I/O, replay), **cli**, **report** (COMPARE table, CSV, SVG charts): implemented and tested.
-- **bonus**: CSV result file and charts (instead of the web app).
+- **bonus**: LFU cache policy and experiment CSV/SVG charts are implemented. The optional web GUI is not implemented; see `docs/report/cli-workloads.md`.
 
 ## Build and test
 
@@ -28,7 +28,7 @@ Useful options: `-DCMAKE_BUILD_TYPE=Release` (the tests also pass without `asser
 
 Commands: `CREATE`, `PUT`, `GET`, `REMOVE`, `DISPLAY`, `STATS`, `MODE`, `CLEAR`, `SEED`, `GENERATE`, `REPLAY`, `COMPARE`, `EXIT`.
 
-The prompt is `cache> `; `EXIT` or Ctrl+D quits. A value with spaces can be written as `PUT D hello world` or `PUT D "hello   world"` (quotes keep the spaces). `CLEAR` removes all entries and resets the statistics.
+The prompt is `cache> `; `EXIT` or Ctrl+D quits. The four cache policies are FIFO, LRU, LFU and ADAPTIVE; ADAPTIVE chooses between FIFO and LRU. A value with spaces can be written as `PUT D hello world` or `PUT D "hello   world"` (quotes keep the spaces). `CLEAR` removes all entries and resets the statistics.
 
 To run the commands of a script file (one command per line, no prompt):
 
@@ -47,7 +47,7 @@ CREATE 5 LRU
 REPLAY workloads/hot.txt
 ```
 
-`SCAN` is the Sequential Scan scenario: a hot set, then a scan where every key is used once, then the hot set again. The same seed always gives the same file. `SEED` does not need a cache.
+`HOTSET`, `SCAN` and `CHANGING` use the corresponding seeded generators with a 20% PUT rate. `SCAN` is the Sequential Scan scenario: a hot set, then a scan where every key is used once, then the hot set again. The same seed and arguments produce the same workload file. `SEED` affects only later `GENERATE` commands; `REPLAY` and `COMPARE` read the saved file and do not use the current seed. `SEED` and `GENERATE` do not need a cache.
 
 ## All experiments (table, CSV and charts)
 
@@ -55,8 +55,8 @@ REPLAY workloads/hot.txt
 ./scripts/run_experiments.sh
 ```
 
-Writes `results/adaptive_experiment.txt`, `results/adaptive_experiment.csv`, `results/bench_core.txt`
-and the SVG charts in `docs/report/charts/`.
+Writes/overwrites `results/adaptive_experiment.txt`, `results/adaptive_experiment.csv`, `results/bench_core.txt`
+and the three SVG charts in `docs/report/charts/`. The CSV contains comparison, window-size-sweep and evaluation-interval-sweep rows; the charts are generated from that CSV. Pass an optional positive repeat count for the core benchmark (default 1; pass `5` for a best-of-five run); set `BUILD_JOBS` to control CMake parallelism (default 2).
 
 ## Adaptive experiment
 
@@ -75,5 +75,5 @@ g++ -std=c++17 -O2 -Iinclude scripts/bench_core.cpp -o bench_core && ./bench_cor
 - `docs/architecture.md`: layers and the core design.
 - `docs/decisions.md`: design decisions of the team.
 - `docs/core-audit.md`: findings and evidence from the core audit.
-- `docs/report/`: report sections; `docs/report/charts/`: SVG charts.
+- `docs/report/`: report sections and the current CLI/workload/output reference; `docs/report/charts/`: SVG charts. The checked-in PDF has a stale CLI limitations appendix and cannot be regenerated without its original source; see `docs/report/cli-workloads.md`.
 - `results/`: output of the experiments (text and CSV).
