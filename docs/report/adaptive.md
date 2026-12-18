@@ -110,15 +110,48 @@ What the tables show:
 
 ## 6. Cost
 
-- **Evaluation (design analysis):** an evaluation replays W keys on two shadows: time O(W), and O(capacity) memory for the two shadows. One evaluation happens every E GETs, so the amortized cost per GET is O(W/E) (with the defaults, 100/25 = 4 operations on each shadow). Only the number of evaluations was measured (section 5).
-- **Extra memory:** the window of W keys, and two temporary shadows. The shadows exist only during an evaluation.
-- **Policy change:** `CacheFactory::convert` builds a new cache, so a change costs O(capacity), that is O(n). This matches the project text, which also gives O(n) for a policy change. (An earlier idea in our own design notes was an O(1) switch that only changes the hit behaviour. The code does not do that. See decision 23 in `docs/decisions.md`.) With capacity 6 this cost is small in the experiments.
+All times in this section come from `scripts/bench_switch.cpp` (full cache, median of 7 runs, `g++ -O2`). Three runs on the same machine differed by up to about 25%, so the size and the growth of the numbers matter, not the last digit.
+
+### Policy change
+
+A change calls `AdaptiveCache::setPolicy`, which uses `CacheFactory::convert`: a new cache is built and every entry is copied into it, so the cost is O(n), n = number of entries. This is what the project text says for a policy change (O(n)). Measured on a full cache:
+
+| Capacity n | Short keys (ms) | Keys of 40 characters (ms) | ns per entry (short keys) |
+|---|---|---|---|
+| 1,000 | 0.116 | 0.135 | 116.0 |
+| 10,000 | 1.306 | 1.594 | 130.6 |
+| 100,000 | 21.429 | 22.193 | 214.3 |
+| 1,000,000 | 486.711 | 526.890 | 486.7 |
+| 2,000,000 | 1231.266 | 1268.790 | 615.6 |
+
+The time grows with n. The time per entry also grows (116 ns to about 490 ns at 1,000,000 entries), probably because the data no longer fits in the CPU caches (hardware effect, not measured separately). For capacity 100,000 one change takes about 21 ms, while one GET hit on a cache of that size takes about 99 ns (same run). While the new cache is built, the old one still exists, so a change needs about twice the memory for a short time (design analysis).
+
+Design analysis, worst case: one evaluation can cause at most one change, so if every evaluation changed the policy, the extra cost would be one change per E GETs. In our experiments (capacity 6, W=100, E=25) there were at most 14 changes in 157 evaluations. We did not measure how often the policy changes with a large capacity.
+
+### Evaluation
+
+The project text says one evaluation is O(W), that is, O(W/E) amortized per request. In our code the cost of one evaluation also depends on the capacity: every evaluation builds two new shadow caches with the capacity of the real cache, and a cache reserves its hash index for `min(capacity, 2^20)` entries when it is built (`reserveForCapacity`). So one evaluation costs O(W + min(capacity, 2^20)). Measured with W=100:
+
+| Capacity n | One evaluation (ms) | Building one empty cache (ms) | One GET hit (ns) |
+|---|---|---|---|
+| 1,000 | 0.0092 | 0.0002 | 32.5 |
+| 10,000 | 0.0229 | 0.0034 | 47.8 |
+| 100,000 | 0.2211 | 0.0363 | 99.0 |
+| 1,000,000 | 2.6080 | 0.6726 | 237.1 |
+| 2,000,000 | 2.5477 | 0.6246 | 270.0 |
+
+The evaluation time grows with the capacity and stops growing at 2,000,000, where the reserve limit (2^20 = 1,048,576 entries) applies. Building one empty cache alone has the same shape, which points to the reserved hash index as the reason. At capacity 100,000 and E=25, one evaluation costs about 0.0088 ms per GET when spread over E GETs (0.2211 / 25, derived from the table), compared with about 99 ns for a GET hit. With the small capacities of our experiments (capacity 6) this cost is negligible. We have not changed the code; this is an open point in `docs/decisions.md`.
+
+### Memory
+
+The window holds W keys. The two shadows exist only during an evaluation.
 
 ## 7. Limits
 
 - Adaptive chooses only between FIFO and LRU. LFU does not take part.
 - The decision is based on the last W GETs and does not predict the future. If the pattern changes after a decision, the old policy stays until the next evaluation, and because of the window the reaction to a change is late (section 4).
 - The shadows start empty at every evaluation. If the capacity is large compared to W, most window requests are first-time (cold) misses for the shadows and the difference between the two policies gets small (design analysis, not measured).
+- The cost of one evaluation grows with the capacity, and a policy change costs O(n) (section 6). For very large caches both can be noticeable compared to a single GET.
 - A tie does not change the policy, so when both shadows have the same number of hits no decision is made.
 - When the difference between the shadows is small, the policy can flip between evaluations that follow each other (example in section 4: the ring-walk part in the seed 1 run).
 - If memory runs out during an evaluation, that evaluation is skipped as a whole (it changes nothing and is not counted), and the GET still succeeds (decision 32).
@@ -135,6 +168,9 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target adaptive_experiment
 ./build/adaptive_experiment --seeds 10     # tables of sections 4 and 5
 ./build/adaptive_experiment                # seed 1 run with the list of policy changes
+
+g++ -std=c++17 -O2 -Iinclude scripts/bench_switch.cpp src/adaptive/*.cpp -o bench_switch
+./bench_switch                             # tables of section 6 (times depend on the machine)
 ```
 
-For a fixed seed the output is always the same (two runs of `--seeds 10` one after the other gave identical output).
+For a fixed seed the output of the experiment is always the same (two runs of `--seeds 10` one after the other gave identical output).

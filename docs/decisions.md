@@ -46,10 +46,13 @@ The team should still read the list once together (see the end of the file).
 22. Evaluation time: the first evaluation happens exactly at GET number W, then at W+E, W+2E, ...
     (`(gets - W) % E == 0`). PUT and REMOVE are not saved in the window and do not count.
 23. A policy change builds a new cache with `CacheFactory::convert`, so entries, their order and
-    the statistics are kept. It costs O(capacity) (the project text says O(1); report this
-    difference). The new cache is built first, so if it throws nothing has changed.
-    STILL TO CHECK: the team keeps O(n) for now and will re-check whether an O(1) switch
-    is needed before the report is written.
+    the statistics are kept. It costs O(n), n = number of entries. This is what the project text
+    says for a policy change (page 10: "a policy change is O(n)"). The new cache is built first,
+    so if it throws nothing has changed. Measured with `scripts/bench_switch.cpp` (full cache,
+    median of 7 runs): about 21 ms for capacity 100,000 (short keys; about 22 ms with 40-character
+    keys), and 0.12 ms for capacity 1,000; the numbers are in docs/report/adaptive.md, section 6.
+    CLOSED: the code stays as it is. An O(1) switch that only changes the hit behaviour was an
+    idea of our own design notes, not a requirement of the project text.
 24. `AdaptiveCache` keeps its own copy of the statistics (`stats_`), refreshed after every
     operation, so a `const CacheStats&` taken by the caller stays valid after a policy change.
 25. `PolicyEvaluator::evaluate(window, capacity, current)` is a pure function: two new empty
@@ -75,5 +78,9 @@ The team should still read the list once together (see the end of the file).
     `evaluations()`), the GET still succeeds, and the next evaluation happens after E more GETs.
     Checked by fault injection in tests/adaptive/test_adaptive_alloc.cpp.
 
-Open point: item 23 (cost of policy switching).
+Open point (found while measuring item 23): every evaluation builds two shadow caches, and every
+cache reserves its hash index for min(capacity, 2^20) entries when it is built. So one evaluation
+costs O(W + min(capacity, 2^20)), not O(W) as the project text says: with W=100 it takes 0.0092 ms
+for capacity 1,000, 0.22 ms for capacity 100,000 and 2.6 ms for capacity 1,000,000 (report,
+section 6). Nothing is changed yet. The team decides if the shadows should reserve less.
 Review these decisions together in the next team meeting.
