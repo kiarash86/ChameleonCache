@@ -13,13 +13,24 @@
 #include <string>
 #include <vector>
 
+// The replaced operator new uses malloc and the replaced operator delete uses free, which is
+// a correct pair. If GCC inlines operator delete into library code, it sees free() called on
+// a pointer that came from a (std::allocator) new and warns with -Wmismatched-new-delete in
+// Release builds. Keeping the replacements out of line removes that false positive without
+// hiding the warning for the rest of the project.
+#if defined(__GNUC__)
+#define CHAM_TEST_NOINLINE __attribute__((noinline))
+#else
+#define CHAM_TEST_NOINLINE
+#endif
+
 namespace {
 long g_countdown = -1;  // < 0: disarmed; otherwise throw bad_alloc when it reaches 0
 std::size_t g_news = 0;
 std::size_t g_deletes = 0;
 } // namespace
 
-void* operator new(std::size_t size) {
+CHAM_TEST_NOINLINE void* operator new(std::size_t size) {
     if (g_countdown >= 0) {
         if (g_countdown == 0) {
             g_countdown = -1;
@@ -33,17 +44,17 @@ void* operator new(std::size_t size) {
     }
     throw std::bad_alloc();
 }
-void operator delete(void* p) noexcept {
+CHAM_TEST_NOINLINE void operator delete(void* p) noexcept {
     if (p) ++g_deletes;
     std::free(p);
 }
-void operator delete(void* p, std::size_t) noexcept { operator delete(p); }
+CHAM_TEST_NOINLINE void operator delete(void* p, std::size_t) noexcept { operator delete(p); }
 
 // std::stable_sort and friends use the nothrow forms for their scratch buffers. They must
 // be replaced as well, or allocation and deallocation would go through different allocators.
 // A failed nothrow allocation returns nullptr (the standard algorithms then fall back to a
 // slower in-place method), so this path is exercised by the fault injection too.
-void* operator new(std::size_t size, const std::nothrow_t&) noexcept {
+CHAM_TEST_NOINLINE void* operator new(std::size_t size, const std::nothrow_t&) noexcept {
     if (g_countdown >= 0) {
         if (g_countdown == 0) {
             g_countdown = -1;
@@ -55,7 +66,7 @@ void* operator new(std::size_t size, const std::nothrow_t&) noexcept {
     if (p) ++g_news;
     return p;
 }
-void operator delete(void* p, const std::nothrow_t&) noexcept { operator delete(p); }
+CHAM_TEST_NOINLINE void operator delete(void* p, const std::nothrow_t&) noexcept { operator delete(p); }
 
 using namespace cham::core;
 using CachePtr = std::unique_ptr<ICache>;

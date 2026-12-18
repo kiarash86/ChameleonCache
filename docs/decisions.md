@@ -1,8 +1,14 @@
 # Architecture Decision Records
 
+<<<<<<< HEAD
 Status on  2026-12-18: items 1-22 and 24-33 describe the current implementation.
 Item 23's cache-conversion behavior is closed. The evaluation-reservation cost is documented
 separately in item 33. The team should review these decisions together.
+=======
+Status on 2026-12-18: items 1-22 and 24-39 are decided. Item 23 is kept as is and
+still to be checked.
+The team should still read the list once together (see the end of the file).
+>>>>>>> origin/main
 
 
 1. List order: front is newest/MRU; back is the next eviction candidate.
@@ -62,9 +68,17 @@ separately in item 33. The team should review these decisions together.
     last evaluation and the statistics. The active policy is kept (a mode, not data).
 27. `setPolicy()` (manual change) is not counted in `switches()`; only changes decided by an
     evaluation are counted. `evaluations()` and `switches()` are kept for the Changing Hot Set report.
+<<<<<<< HEAD
 28. CLI output format follows the project text (section 16, item 6): `HIT: v`,
     `MISS: key not found`, `OK  (evicted X)`, `NOT PRESENT (no change)`. Hit and miss counts
     in REPLAY come from GET only (same rule as item 7).
+=======
+28. CLI output format follows the example output in the user-interface part of the project text
+    (the text says the design of commands and output is ours, and the example is only for
+    understanding, so we copied its wording): `HIT: v`, `MISS: key not found`, `OK` or
+    `OK  (evicted X)` for PUT, `OK  (removed)` or `NOT PRESENT (no change)` for REMOVE. Hit and miss
+    counts in REPLAY come from GET only (same rule as item 7).
+>>>>>>> origin/main
 29. `CREATE n` needs only the capacity; the policy defaults to FIFO. A policy can be given as an
     optional second word (`FIFO`, `LRU`, `LFU`, `ADAPTIVE`) and changed later with `MODE`.
 30. Bonus, second category (15 points): the local web app (GUI), instead of CSV and charts.
@@ -78,6 +92,7 @@ separately in item 33. The team should review these decisions together.
     `evaluations()`), the GET still succeeds, and the next evaluation happens after E more GETs.
     Checked by fault injection in tests/adaptive/test_adaptive_alloc.cpp.
 
+<<<<<<< HEAD
 33. Shadow-cache reservation during adaptive evaluation: each evaluation creates FIFO and LRU
     shadow caches, and each cache reserves its hash index for min(capacity, 2^20) entries.
     Therefore the evaluation cost is O(W + min(capacity, 2^20)), rather than O(W) alone.
@@ -85,5 +100,34 @@ separately in item 33. The team should review these decisions together.
     capacity 100,000 and 2.6 ms at capacity 1,000,000 (docs/report/adaptive.md, section 6).
     Decision for the current code: keep the existing reservation behavior; reducing shadow-cache
     reservations is a possible future optimization, not part of the current implementation.
+=======
+33. `DISPLAY` prints the mode and the order (items 1, 13: first line is newest/most useful, last line is the
+    next eviction victim). For ADAPTIVE it also shows the active policy and uses its order.
+34. `SEED` needs no cache. `GENERATE HOTSET|SCAN|CHANGING ... <file>` builds a workload with the stored
+    seed (the generators with 20% writes), saves it with `WorkloadIO::save` and `REPLAY` runs it again.
+35. `MODE ADAPTIVE` uses `AdaptiveCache::adoptState`, which converts the current cache (entries, order,
+    statistics are kept; a FIFO or LRU cache keeps its policy, an LFU cache starts with FIFO). The window
+    and the W/E counters start from zero. This follows items 5 and 23; replaying the entries with `put`
+    reversed the order and lost the statistics.
+36. `COMPARE` runs FIFO, LRU, LFU and ADAPTIVE on new caches with the capacity of the current cache
+    (the adaptive one with the default W=100 and E=25). The table has a Switches column: the number of
+    policy changes decided by evaluation for ADAPTIVE, and "-" for the fixed policies. The main cache
+    and its statistics are not changed.
+37. `REPLAY` prints the statistics of that run only (statistics after minus before), with the hit rate
+    of the run, and one extra line with the totals of the cache. `STATS` keeps showing the totals.
+38. The Sequential Scan workload follows the project text: Hot Set, then Scan (every key once), then Hot Set
+    again, in three equal parts (`WorkloadGenerator::hotSetScanHotSet`). `GENERATE SCAN <requests>
+    <hot-set-size> <file>` produces it. The older `sequentialScan` (a ring of keys) stays for the tests.
+
+39. The shadow caches of an evaluation are built with `min(capacity, window size)` entries (at least 1).
+    The window holds W GETs, so a shadow never sees more than W different keys, and a shadow of that
+    size never evicts earlier than one with the full capacity: hits, misses and evictions are exactly
+    the same (checked against full-capacity shadows in tests/adaptive/test_policy_evaluator.cpp).
+    This closes the open point of item 23: one evaluation costs O(W) again, because the hash index of
+    a shadow is no longer reserved for `min(capacity, 2^20)` entries. The real cache is not changed.
+    Measured with W=100 (`scripts/bench_switch.cpp`, median of 7 runs): before, 0.0092 ms (capacity
+    1,000), 0.2211 ms (100,000) and 2.6080 ms (1,000,000); after, 0.0084, 0.0085 and 0.0067 ms.
+    The table is in docs/report/adaptive.md, section 6.
+>>>>>>> origin/main
 
 Review these decisions together in the next team meeting.

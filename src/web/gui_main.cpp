@@ -1,0 +1,15 @@
+// GUI of the cache project : starts the Qt application
+#include "main_window.hpp"
+
+#include <QApplication>
+
+//////////////////////////////////////////////////////////
+int main(int argc,char **argv)
+{
+    QApplication app(argc,argv);
+    MainWindow window;
+
+    window.show();
+
+    return app.exec();
+}

@@ -12,3 +12,9 @@ Experiment automation and optional plotting helpers belong here.
   2,000,000 (see `docs/report/adaptive.md`, section 6).
   - `g++ -std=c++17 -O2 -Iinclude scripts/bench_switch.cpp src/adaptive/*.cpp -o bench_switch && ./bench_switch`
   The times depend on the machine; the growth with the capacity is what matters.
+<<<<<<< HEAD
+=======
+- `plot_results.cpp`: reads `results/adaptive_experiment.csv` and writes the SVG charts to `docs/report/charts/`.
+- `run_experiments.sh`: builds and runs the adaptive experiment, the charts and the core benchmark in one go.
+  Run it from anywhere; results go to `results/`.
+>>>>>>> origin/main

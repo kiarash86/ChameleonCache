@@ -147,6 +147,32 @@ void AdaptiveCache::setPolicy(PolicyType policy)
 }
 
 //////////////////////////////////////////////////////////
+// the new cache is built first (convert keeps entries, order and statistics),
+// so if it throws nothing has changed
+void AdaptiveCache::adoptState(const cham::core::ICache &source)
+{
+    if(source.capacity()!=active_->capacity())
+        throw invalid_argument("source cache has another capacity");
+
+    PolicyType start=config_.initialPolicy;
+
+    if(source.policy()==PolicyType::FIFO || source.policy()==PolicyType::LRU)
+        start=source.policy();
+
+    auto converted=CacheFactory::convert(source,start);
+
+    active_=move(converted);
+    window_.clear();
+
+    gets_=0;
+    evaluations_=0;
+    switches_=0;
+    lastEvaluation_.reset();
+
+    stats_=active_->stats();
+}
+
+//////////////////////////////////////////////////////////
 void AdaptiveCache::setSwitchCallback(SwitchCallback callback)
 {
     onSwitch_=move(callback);
