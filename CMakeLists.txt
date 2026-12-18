@@ -105,3 +105,6 @@ else()
     target_link_libraries(cham_gui PRIVATE Qt5::Widgets)
 endif()
 
+
+
+# ---- GUI (Qt Widgets) : add at the END of the main CMakeL
