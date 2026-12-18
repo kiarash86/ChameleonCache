@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="520" viewBox="0 0 900 520">
+<rect width="100%" height="100%" fill="white"/>
+<text x="450" y="35" text-anchor="middle" font-family="Arial" font-size="22" font-weight="bold">Effect of Window Size (W) on Hit Rate</text>
+<line x1="100" y1="415" x2="830" y2="415" stroke="#dddddd"/>
+<text x="85" y="420" text-anchor="end" font-family="Arial" font-size="13">0</text>
+<line x1="100" y1="347" x2="830" y2="347" stroke="#dddddd"/>
+<text x="85" y="352" text-anchor="end" font-family="Arial" font-size="13">20</text>
+<line x1="100" y1="279" x2="830" y2="279" stroke="#dddddd"/>
+<text x="85" y="284" text-anchor="end" font-family="Arial" font-size="13">40</text>
+<line x1="100" y1="211" x2="830" y2="211" stroke="#dddddd"/>
+<text x="85" y="216" text-anchor="end" font-family="Arial" font-size="13">60</text>
+<line x1="100" y1="143" x2="830" y2="143" stroke="#dddddd"/>
+<text x="85" y="148" text-anchor="end" font-family="Arial" font-size="13">80</text>
+<line x1="100" y1="75" x2="830" y2="75" stroke="#dddddd"/>
+<text x="85" y="80" text-anchor="end" font-family="Arial" font-size="13">100</text>
+<line x1="100" y1="75" x2="100" y2="415" stroke="black"/>
+<line x1="100" y1="415" x2="830" y2="415" stroke="black"/>
+<text x="25" y="250" transform="rotate(-90 25 250)" text-anchor="middle" font-family="Arial" font-size="15">Hit Rate (%)</text>
+<text x="465" y="510" text-anchor="middle" font-family="Arial" font-size="15">Window Size (W)</text>
+<polyline fill="none" stroke="#4e79a7" stroke-width="3" points="100,198 118,188 174,191 268,188 455,197 830,185 "/>
+<circle cx="100" cy="198" r="6" fill="#e15759"/>
+<text x="100" y="185" text-anchor="middle" font-family="Arial" font-size="12">63.83%</text>
+<text x="100" y="445" text-anchor="middle" font-family="Arial" font-size="12">10</text>
+<circle cx="118" cy="188" r="6" fill="#e15759"/>
+<text x="118" y="175" text-anchor="middle" font-family="Arial" font-size="12">66.97%</text>
+<text x="118" y="445" text-anchor="middle" font-family="Arial" font-size="12">20</text>
+<circle cx="174" cy="191" r="6" fill="#e15759"/>
+<text x="174" y="178" text-anchor="middle" font-family="Arial" font-size="12">66.05%</text>
+<text x="174" y="445" text-anchor="middle" font-family="Arial" font-size="12">50</text>
+<circle cx="268" cy="188" r="6" fill="#e15759"/>
+<text x="268" y="175" text-anchor="middle" font-family="Arial" font-size="12">66.88%</text>
+<text x="268" y="445" text-anchor="middle" font-family="Arial" font-size="12">100</text>
+<circle cx="455" cy="197" r="6" fill="#e15759"/>
+<text x="455" y="184" text-anchor="middle" font-family="Arial" font-size="12">64.30%</text>
+<text x="455" y="445" text-anchor="middle" font-family="Arial" font-size="12">200</text>
+<circle cx="830" cy="185" r="6" fill="#e15759"/>
+<text x="830" y="172" text-anchor="middle" font-family="Arial" font-size="12">67.75%</text>
+<text x="830" y="445" text-anchor="middle" font-family="Arial" font-size="12">400</text>
+</svg>

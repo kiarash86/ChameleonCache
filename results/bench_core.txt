@@ -1,0 +1,18 @@
+policy         n |   GET hit   PUT upd PUT evict    REMOVE   (ns/op, best of 5)
+FIFO        1000 |      48.4      47.4     119.8      71.8
+FIFO       10000 |      64.8      63.7     122.2      76.4
+FIFO      100000 |     189.7     177.7     279.2     161.2
+FIFO     1000000 |     392.7     322.3     545.7     240.1
+LRU         1000 |      42.7      44.3     117.4      75.7
+LRU        10000 |      62.9      63.6     141.5      81.5
+LRU       100000 |     192.5     186.1     351.9     213.7
+LRU      1000000 |     427.6     370.0     681.3     359.6
+LFU         1000 |      50.6      46.9      95.3      84.3
+LFU        10000 |      71.4      66.3      99.6      89.7
+LFU       100000 |     234.7     195.5     209.7     241.3
+LFU      1000000 |     530.5     393.8     351.7     413.3
+
+Filling an empty cache of 1,000,000 entries (worst case over all PUTs):
+  FIFO  slowest single PUT =     128.2 us, PUTs slower than 100 us: 4
+  LRU   slowest single PUT =     158.8 us, PUTs slower than 100 us: 2
+  LFU   slowest single PUT =      34.3 us, PUTs slower than 100 us: 0

@@ -2,7 +2,8 @@
 //
 // build and run (from the proect folder):
 //   cmake --build build --target adaptive_experiment
-//   ./build/adaptive_experiment              one run with seed 1 (all tables and every policy change)
+//   ./build/adaptive_experiment              one run with seed 1 (all tables and every policy change),
+//                                            also writes results/adaptive_experiment.csv
 //   ./build/adaptive_experiment --seeds 10   seeds 1..10 : mean, min and max of every number
 //
 // All numbers of the report must come from the output of this program.
@@ -13,6 +14,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <random>
@@ -26,6 +28,9 @@ using namespace cham::core;
 const size_t CAPACITY=6;
 const size_t N=4000;            // number of requests
 const unsigned DEFAULT_SEED=1;
+
+// CSV of the single-seed run (results/adaptive_experiment.csv). Closed in --seeds mode : no rows are written.
+static ofstream csv;
 
 //////////////////////////////////////////////////////////
 // a few keys are asked again and again (70 percent), the others are noise
@@ -138,6 +143,19 @@ static string nameOf(PolicyType p)
 }
 
 //////////////////////////////////////////////////////////
+static void writeCsv(const string &section,const string &workload,const string &policy,
+                     size_t w,size_t e,const CacheStats &stats,size_t evaluations,size_t switches)
+{
+    if(!csv.is_open())
+        return;
+
+    csv<<section<<','<<workload<<','<<policy<<','<<w<<','<<e<<','
+       <<stats.hits<<','<<stats.misses<<','
+       <<fixed<<setprecision(2)<<percent(stats)<<','
+       <<stats.evictions<<','<<evaluations<<','<<switches<<'\n';
+}
+
+//////////////////////////////////////////////////////////
 static void printRow(const string &workload,const string &mode,const ICache &c,
                      const string &evaluations,const string &switches)
 {
@@ -164,11 +182,16 @@ static void compare(const string &name,const vector<string> &seq)
     printRow(name,"LRU", lru ,"-","-");
     printRow(name,"ADAPTIVE",adaptive,to_string(adaptive.evaluations()),
              to_string(adaptive.switches()));
+
+    writeCsv("comparison",name,"FIFO",100,25,fifo.stats(),0,0);
+    writeCsv("comparison",name,"LRU",100,25,lru.stats(),0,0);
+    writeCsv("comparison",name,"ADAPTIVE",100,25,adaptive.stats(),
+             adaptive.evaluations(),adaptive.switches());
 }
 
 //////////////////////////////////////////////////////////
 // one row of table 2 and 3 : the adaptive cache with this W and E
-static void sweepRow(size_t w,size_t e,const vector<string> &seq)
+static void sweepRow(size_t w,size_t e,const vector<string> &seq,const string &section)
 {
     AdaptiveConfig config;
 
@@ -181,6 +204,8 @@ static void sweepRow(size_t w,size_t e,const vector<string> &seq)
     cout<<right<<setw(6)<<w<<' '<<setw(6)<<e
         <<' '<<setw(8)<<fixed<<setprecision(2)<<percent(cache.stats())
         <<' '<<setw(12)<<cache.evaluations()<<' '<<setw(9)<<cache.switches()<<endl;
+
+    writeCsv(section,"Changing Hot Set","ADAPTIVE",w,e,cache.stats(),cache.evaluations(),cache.switches());
 }
 
 /////////////////////////////////////////////////////
@@ -397,6 +422,12 @@ int main(int argc,char **argv)
         return 1;
     }
 
+    csv.open("results/adaptive_experiment.csv");
+    if(csv.is_open())
+        csv<<"section,workload,policy,W,E,hits,misses,hit_rate,evictions,evaluations,switches\n";
+    else
+        cerr<<"warning: cannot write results/adaptive_experiment.csv (run from the project folder)"<<endl;
+
     vector<string> change=changingHotSet(DEFAULT_SEED);
     const size_t ws[]={10,20,50,100,200,400};
     const size_t es[]={1,5,10,25,50,100,200};
@@ -416,15 +447,16 @@ int main(int argc,char **argv)
     cout<<"\nChanging Hot Set, effect of W (E=25)"<<endl;
     sweepHeader();
     for(i=0;i<sizeof(ws)/sizeof(ws[0]);i++)
-        sweepRow(ws[i],25,change);
+        sweepRow(ws[i],25,change,"window_sweep");
 
     cout<<"\nChanging Hot Set, effect of E (W=100)"<<endl;
     sweepHeader();
     for(i=0;i<sizeof(es)/sizeof(es[0]);i++)
-        sweepRow(100,es[i],change);
+        sweepRow(100,es[i],change,"interval_sweep");
 
     cout<<"\nChanging Hot Set, every policy change (parts of "<<N/4<<" GETs)"<<endl;
     showChanges(change);
+    csv.close();
 
     return 0;
 }

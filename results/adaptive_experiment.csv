@@ -1,0 +1,23 @@
+section,workload,policy,W,E,hits,misses,hit_rate,evictions,evaluations,switches
+comparison,Repeated Hot Set,FIFO,100,25,2321,1679,58.02,1673,0,0
+comparison,Repeated Hot Set,LRU,100,25,2658,1342,66.45,1336,0,0
+comparison,Repeated Hot Set,ADAPTIVE,100,25,2651,1349,66.28,1343,157,1
+comparison,Sequential Scan,FIFO,100,25,2661,1339,66.53,1333,0,0
+comparison,Sequential Scan,LRU,100,25,2661,1339,66.53,1333,0,0
+comparison,Sequential Scan,ADAPTIVE,100,25,2661,1339,66.53,1333,157,0
+comparison,Changing Hot Set,FIFO,100,25,2518,1482,62.95,1476,0,0
+comparison,Changing Hot Set,LRU,100,25,2581,1419,64.53,1413,0,0
+comparison,Changing Hot Set,ADAPTIVE,100,25,2675,1325,66.88,1319,157,14
+window_sweep,Changing Hot Set,ADAPTIVE,10,25,2553,1447,63.83,1441,160,1
+window_sweep,Changing Hot Set,ADAPTIVE,20,25,2679,1321,66.97,1315,160,8
+window_sweep,Changing Hot Set,ADAPTIVE,50,25,2642,1358,66.05,1352,159,12
+window_sweep,Changing Hot Set,ADAPTIVE,100,25,2675,1325,66.88,1319,157,14
+window_sweep,Changing Hot Set,ADAPTIVE,200,25,2572,1428,64.30,1422,153,16
+window_sweep,Changing Hot Set,ADAPTIVE,400,25,2710,1290,67.75,1284,145,26
+interval_sweep,Changing Hot Set,ADAPTIVE,100,1,2871,1129,71.78,1123,3901,122
+interval_sweep,Changing Hot Set,ADAPTIVE,100,5,2567,1433,64.17,1427,781,32
+interval_sweep,Changing Hot Set,ADAPTIVE,100,10,2578,1422,64.45,1416,391,22
+interval_sweep,Changing Hot Set,ADAPTIVE,100,25,2675,1325,66.88,1319,157,14
+interval_sweep,Changing Hot Set,ADAPTIVE,100,50,2566,1434,64.15,1428,79,10
+interval_sweep,Changing Hot Set,ADAPTIVE,100,100,2626,1374,65.65,1368,40,6
+interval_sweep,Changing Hot Set,ADAPTIVE,100,200,2561,1439,64.03,1433,20,4

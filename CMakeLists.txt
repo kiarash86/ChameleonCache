@@ -68,6 +68,9 @@ target_link_libraries(chameleon PRIVATE cham_cli)
 add_executable(adaptive_experiment scripts/adaptive_experiment.cpp)
 target_link_libraries(adaptive_experiment PRIVATE cham_adaptive)
 
+add_executable(plot_results scripts/plot_results.cpp)
+target_link_libraries(plot_results PRIVATE cham_options)
+
 if(CHAM_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
