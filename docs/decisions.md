@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Status on 2026-12-18: items 1-22 and 24-33 describe the current implementation.
+Status on  2026-12-18: items 1-22 and 24-33 describe the current implementation.
 Item 23's cache-conversion behavior is closed. The evaluation-reservation cost is documented
 separately in item 33. The team should review these decisions together.
 
