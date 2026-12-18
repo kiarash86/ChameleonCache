@@ -56,8 +56,11 @@ add_library(cham_report STATIC
 )
 target_link_libraries(cham_report PUBLIC cham_core)
 
-add_library(cham_cli INTERFACE)
-target_link_libraries(cham_cli INTERFACE cham_workload cham_adaptive cham_core)
+add_library(cham_cli STATIC
+    src/cli/command_parser.cpp
+    src/cli/command_handler.cpp
+)
+target_link_libraries(cham_cli PUBLIC cham_workload cham_adaptive cham_core cham_report)
 
 add_executable(chameleon src/main.cpp)
 target_link_libraries(chameleon PRIVATE cham_cli)
