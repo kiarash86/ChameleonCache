@@ -31,3 +31,12 @@ target_link_libraries(cham_adaptive_cache_tests PRIVATE cham_adaptive)
 
 cham_add_test(cham_adaptive_alloc_tests adaptive/test_adaptive_alloc.cpp)
 target_link_libraries(cham_adaptive_alloc_tests PRIVATE cham_adaptive)
+
+cham_add_test(cham_replayer_tests workload/test_replayer.cpp)
+target_link_libraries(cham_replayer_tests PRIVATE cham_workload)
+
+cham_add_test(cham_workload_io_tests workload/test_workload_io.cpp)
+target_link_libraries(cham_workload_io_tests PRIVATE cham_workload)
+
+cham_add_test(cham_workload_generator_tests workload/test_workload_generator.cpp)
+target_link_libraries(cham_workload_generator_tests PRIVATE cham_workload)

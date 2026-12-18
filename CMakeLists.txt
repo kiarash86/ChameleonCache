@@ -44,8 +44,12 @@ add_library(cham_adaptive STATIC
 )
 target_link_libraries(cham_adaptive PUBLIC cham_core)
 
-add_library(cham_workload INTERFACE)
-target_link_libraries(cham_workload INTERFACE cham_core cham_adaptive)
+add_library(cham_workload STATIC
+    src/workload/workload_io.cpp
+    src/workload/replayer.cpp
+    src/workload/workload_generator.cpp
+)
+target_link_libraries(cham_workload PUBLIC cham_core cham_adaptive)
 
 add_library(cham_cli INTERFACE)
 target_link_libraries(cham_cli INTERFACE cham_workload cham_adaptive cham_core)
