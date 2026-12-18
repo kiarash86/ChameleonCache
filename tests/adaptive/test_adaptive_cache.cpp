@@ -79,6 +79,26 @@ int main()
         CHECK_THROWS(AdaptiveCache(2,makeConfig(5,5,PolicyType::LFU)),invalid_argument);
     }
 
+    //////////////////////////////////////////////////////
+    // a wrong config is reported with its own message (it is checked before anything is built)
+    {
+        string message;
+
+        try { AdaptiveCache cache(2,makeConfig(0,5)); }
+        catch(const invalid_argument &e) { message=e.what(); }
+        CHECK(message.find("window size")!=string::npos);
+
+        message.clear();
+        try { AdaptiveCache cache(2,makeConfig(5,0)); }
+        catch(const invalid_argument &e) { message=e.what(); }
+        CHECK(message.find("interval")!=string::npos);
+
+        message.clear();
+        try { AdaptiveCache cache(2,makeConfig(5,5,PolicyType::ADAPTIVE)); }
+        catch(const invalid_argument &e) { message=e.what(); }
+        CHECK(message.find("FIFO or LRU")!=string::npos);
+    }
+
     ////////////////////////////////////////////////////////
     // first evaluation exactly at GET number W, the next ones every E
     {

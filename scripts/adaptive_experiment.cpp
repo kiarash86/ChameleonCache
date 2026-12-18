@@ -1,12 +1,18 @@
 // Simple experiment : FIFO vs LRU vs Adaptive, and the effect of W and E
 //
 // build and run (from the proect folder):
+//   cmake --build build --target adaptive_experiment
+//   ./build/adaptive_experiment              one run with seed 1 (all tables and every policy change)
+//   ./build/adaptive_experiment --seeds 10   seeds 1..10 : mean, min and max of every number
+//
 // All numbers of the report must come from the output of this program.
 // The same seed gives the same requests, so the numbers do not change.
 // Hit and Miss are counted only for GET, after a miss the key is put in the cache.
 #include "cham/adaptive/adaptive_cache.hpp"
 #include "cham/core/cache_factory.hpp"
 
+#include <algorithm>
+#include <cstdlib>
 #include <iomanip>
 #include <iostream>
 #include <random>
@@ -19,7 +25,7 @@ using namespace cham::core;
 
 const size_t CAPACITY=6;
 const size_t N=4000;            // number of requests
-const unsigned SEED=1;
+const unsigned DEFAULT_SEED=1;
 
 //////////////////////////////////////////////////////////
 // a few keys are asked again and again (70 percent), the others are noise
@@ -57,10 +63,10 @@ static void addRingWalk(vector<string> &v,size_t n,mt19937_64 &rng,const string 
 }
 
 //////////////////////////////////////////////////////////
-static vector<string> repeatedHotSet()
+static vector<string> repeatedHotSet(unsigned seed)
 {
     vector<string> v;
-    mt19937_64 rng(SEED);
+    mt19937_64 rng(seed);
 
     addHotSet(v,N,rng,"A");
     return v;
@@ -87,10 +93,10 @@ static vector<string> sequentialScan()
 
 /////////////////////////////////////////////////////
 // 4 parts with new keys : hot set, ring walk, hot set, ring walk
-static vector<string> changingHotSet()
+static vector<string> changingHotSet(unsigned seed)
 {
     vector<string> v;
-    mt19937_64 rng(SEED);
+    mt19937_64 rng(seed);
 
     addHotSet(v , N/4 , rng ,"A");
     addRingWalk(v, N/4, rng ,"B");
@@ -203,21 +209,207 @@ static void showChanges(const vector<string> &seq)
 }
 
 //////////////////////////////////////////////////////////
-int main()
+// mean, smallest and biggest value of a number over many seeds
+struct Stat
 {
-    vector<string> change=changingHotSet();
+    double sum=0.0;
+    double low=0.0;
+    double high=0.0;
+    size_t n=0;
+
+    void add(double x)
+    {
+        if(n==0 || x<low)
+            low=x;
+        if(n==0 || x>high)
+            high=x;
+
+        sum+=x;
+        n++;
+    }
+
+    double mean() const
+    {
+        return n==0 ? 0.0 : sum/static_cast<double>(n);
+    }
+};
+
+//////////////////////////////////////////////////////////
+static void printStat(const Stat &s)
+{
+    cout<<' '<<setw(8)<<fixed<<setprecision(2)<<s.mean()
+        <<' '<<setw(8)<<s.low<<' '<<setw(8)<<s.high;
+}
+
+//////////////////////////////////////////////////////////
+// table 1 over many seeds : the three workloads, FIFO, LRU and Adaptive (W=100, E=25)
+static void compareSeeds(const string &name,const vector<vector<string>> &seqs,bool random)
+{
+    Stat fifoHit;
+    Stat lruHit;
+    Stat adaptiveHit;
+    Stat evaluations;
+    Stat switches;
+    size_t beatsFifo=0;         // Adaptive has more hits than FIFO
+    size_t beatsLru=0;
+    size_t beatsBoth=0;
+    size_t i;
+
+    for(i=0;i<seqs.size();i++)
+    {
+        FifoCache fifo(CAPACITY);
+        LruCache lru(CAPACITY);
+        AdaptiveCache adaptive(CAPACITY);
+
+        run(fifo,seqs[i]);
+        run(lru,seqs[i]);
+        run(adaptive,seqs[i]);
+
+        fifoHit.add(percent(fifo.stats()));
+        lruHit.add(percent(lru.stats()));
+        adaptiveHit.add(percent(adaptive.stats()));
+        evaluations.add(static_cast<double>(adaptive.evaluations()));
+        switches.add(static_cast<double>(adaptive.switches()));
+
+        if(adaptive.stats().hits>fifo.stats().hits)
+            beatsFifo++;
+        if(adaptive.stats().hits>lru.stats().hits)
+            beatsLru++;
+        if(adaptive.stats().hits>fifo.stats().hits && adaptive.stats().hits>lru.stats().hits)
+            beatsBoth++;
+    }
+
+    cout<<left<<setw(18)<<name<<' '<<setw(9)<<"FIFO"<<right;
+    printStat(fifoHit);
+    cout<<endl;
+
+    cout<<left<<setw(18)<<name<<' '<<setw(9)<<"LRU"<<right;
+    printStat(lruHit);
+    cout<<endl;
+
+    cout<<left<<setw(18)<<name<<' '<<setw(9)<<"ADAPTIVE"<<right;
+    printStat(adaptiveHit);
+    cout<<"   evaluations(mean)="<<fixed<<setprecision(1)<<evaluations.mean()
+        <<"  switches(mean)="<<switches.mean()
+        <<"  min="<<setprecision(0)<<switches.low<<" max="<<switches.high<<endl;
+
+    cout<<"    Adaptive has more hits than FIFO in "<<beatsFifo<<"/"<<seqs.size()
+        <<" seeds, than LRU in "<<beatsLru<<"/"<<seqs.size()
+        <<", than both in "<<beatsBoth<<"/"<<seqs.size()<<endl;
+
+    if(!random)
+        cout<<"    (this workload has no random part : every seed gives the same requests)"<<endl;
+}
+
+//////////////////////////////////////////////////////////
+// one row of table 2 and 3 over many seeds
+static void sweepRowSeeds(size_t w,size_t e,const vector<vector<string>> &seqs)
+{
+    Stat hit;
+    Stat switches;
+    size_t i;
+
+    for(i=0;i<seqs.size();i++)
+    {
+        AdaptiveConfig config;
+
+        config.windowSize=w;
+        config.interval=e;
+
+        AdaptiveCache cache(CAPACITY,config);
+        run(cache,seqs[i]);
+
+        hit.add(percent(cache.stats()));
+        switches.add(static_cast<double>(cache.switches()));
+    }
+
+    cout<<right<<setw(6)<<w<<' '<<setw(6)<<e;
+    printStat(hit);
+    cout<<' '<<setw(14)<<fixed<<setprecision(1)<<switches.mean()<<endl;
+}
+
+//////////////////////////////////////////////////////////
+static void sweepHeaderSeeds()
+{
+    cout<<right<<setw(6)<<"W"<<' '<<setw(6)<<"E"<<' '<<setw(8)<<"hit% avg"
+        <<' '<<setw(8)<<"min"<<' '<<setw(8)<<"max"<<' '<<setw(14)<<"switches avg"<<endl;
+}
+
+//////////////////////////////////////////////////////////
+static void manySeeds(unsigned count)
+{
+    vector<vector<string>> hot;
+    vector<vector<string>> scan;
+    vector<vector<string>> change;
+    const size_t ws[]={10,20,50,100,200,400};
+    const size_t es[]={1,5,10,25,50,100,200};
+    unsigned seed;
+    size_t i;
+
+    for(seed=1;seed<=count;seed++)
+    {
+        hot.push_back(repeatedHotSet(seed));
+        scan.push_back(sequentialScan());
+        change.push_back(changingHotSet(seed));
+    }
+
+    cout<<"seeds=1.."<<count<<"  capacity="<<CAPACITY<<"  requests="<<N
+        <<"  (W=100, E=25)   hit% = mean, smallest and biggest over the seeds\n"<<endl;
+
+    cout<<left<<setw(18)<<"workload"<<' '<<setw(9)<<"mode"<<right
+        <<' '<<setw(8)<<"hit% avg"<<' '<<setw(8)<<"min"<<' '<<setw(8)<<"max"<<endl;
+
+    compareSeeds("Repeated Hot Set",hot,true);
+    compareSeeds("Sequential Scan",scan,false);
+    compareSeeds("Changing Hot Set",change,true);
+
+    cout<<"\nChanging Hot Set, effect of W (E=25), over "<<count<<" seeds"<<endl;
+    sweepHeaderSeeds();
+    for(i=0;i<sizeof(ws)/sizeof(ws[0]);i++)
+        sweepRowSeeds(ws[i],25,change);
+
+    cout<<"\nChanging Hot Set, effect of E (W=100), over "<<count<<" seeds"<<endl;
+    sweepHeaderSeeds();
+    for(i=0;i<sizeof(es)/sizeof(es[0]);i++)
+        sweepRowSeeds(100,es[i],change);
+}
+
+//////////////////////////////////////////////////////////
+int main(int argc,char **argv)
+{
+    if(argc==3 && string(argv[1])=="--seeds")
+    {
+        const long count=strtol(argv[2],nullptr,10);
+
+        if(count<1 || count>1000)
+        {
+            cerr<<"usage: adaptive_experiment [--seeds N]   (N from 1 to 1000)"<<endl;
+            return 1;
+        }
+
+        manySeeds(static_cast<unsigned>(count));
+        return 0;
+    }
+
+    if(argc!=1)
+    {
+        cerr<<"usage: adaptive_experiment [--seeds N]"<<endl;
+        return 1;
+    }
+
+    vector<string> change=changingHotSet(DEFAULT_SEED);
     const size_t ws[]={10,20,50,100,200,400};
     const size_t es[]={1,5,10,25,50,100,200};
     size_t i;
 
-    cout<<"seed="<<SEED<<"  capacity="<<CAPACITY<<"  requests="<<N<<"  (W=100, E=25)\n"<<endl;
+    cout<<"seed="<<DEFAULT_SEED<<"  capacity="<<CAPACITY<<"  requests="<<N<<"  (W=100, E=25)\n"<<endl;
 
     cout<<left<<setw(18)<<"workload"<<' '<<setw(9)<<"mode"<<right
         <<' '<<setw(7)<<"hits"<<' '<<setw(7)<<"misses"<<' '<<setw(8)<<"hit%"
         <<' '<<setw(9)<<"evictions"<<' '<<setw(12)<<"evaluations"
         <<' '<<setw(9)<<"switches"<<endl;
 
-    compare("Repeated Hot Set",repeatedHotSet());
+    compare("Repeated Hot Set",repeatedHotSet(DEFAULT_SEED));
     compare("Sequential Scan",sequentialScan());
     compare("Changing Hot Set",change);
 
