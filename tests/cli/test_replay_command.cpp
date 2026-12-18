@@ -1,10 +1,11 @@
 #include "helpers/check.hpp"
-#include "cham/cli/command_handler.hpp"
+#include "helpers/cli.hpp"
 
-#include <fstream>
-#include <sstream>
 #include <cstdio>
+#include <fstream>
 #include <string>
+
+using cham::test::run;
 
 int main() {
     const std::string filename = "replay_test_workload.txt";
@@ -19,42 +20,37 @@ int main() {
     }
 
     cham::cli::CommandHandler handler;
-    std::ostringstream output;
+    run(handler, "CREATE 2 FIFO");
 
-    handler.execute("CREATE 2 FIFO", output);
+    CHECK_EQ(run(handler, "REPLAY " + filename),
+             "Replay completed successfully.\n"
+             "Requests processed: 3\n"
+             "Hits: 1\n"
+             "Misses: 1\n"
+             "Evictions: 0\n"
+             "Hit rate: 50.00%\n"
+             "Cache totals so far (all operations): hits 1, misses 1, evictions 0\n");
 
-    output.str("");
-    output.clear();
-
-    handler.execute("REPLAY " + filename, output);
-
-    CHECK(output.str().find("Replay completed successfully") != std::string::npos);
-    CHECK(output.str().find("Requests processed: 3") != std::string::npos);
-    CHECK(output.str().find("Hits: 1") != std::string::npos);
-    CHECK(output.str().find("Misses: 1") != std::string::npos);
-
-    // Second replay of the same file: the numbers are those of this run only
-    // (the cache keeps "apple", so the first GET is a hit again), and the totals
-    // are shown separately.
-    output.str("");
-    output.clear();
-
-    handler.execute("REPLAY " + filename, output);
-
-    CHECK(output.str().find("Hits: 1\n") != std::string::npos);
-    CHECK(output.str().find("Misses: 1\n") != std::string::npos);
-    CHECK(output.str().find("Hits: 2") == std::string::npos);
-    CHECK(output.str().find("Hit rate: 50.00%") != std::string::npos);
-    CHECK(output.str().find("hits 2, misses 2, evictions 0") != std::string::npos);
-
-    output.str("");
-    output.clear();
-
-    handler.execute("STATS", output);
+    // Second replay of the same file: the numbers are those of this run only (the cache
+    // keeps "apple", so the first GET is a hit again), and the totals are shown separately.
+    CHECK_EQ(run(handler, "REPLAY " + filename),
+             "Replay completed successfully.\n"
+             "Requests processed: 3\n"
+             "Hits: 1\n"
+             "Misses: 1\n"
+             "Evictions: 0\n"
+             "Hit rate: 50.00%\n"
+             "Cache totals so far (all operations): hits 2, misses 2, evictions 0\n");
 
     // STATS still shows the totals of the whole cache.
-    CHECK(output.str().find("Hits: 2") != std::string::npos);
-    CHECK(output.str().find("Misses: 2") != std::string::npos);
+    CHECK_EQ(run(handler, "STATS"),
+             "Mode: FIFO\n"
+             "Capacity: 2\n"
+             "Entries: 1\n"
+             "Hits: 2\n"
+             "Misses: 2\n"
+             "Evictions: 0\n"
+             "Hit rate: 50.00%\n");
 
     // A replay without any GET has no hit rate.
     {
@@ -64,15 +60,39 @@ int main() {
             file << "PUT k v\n";
         }
 
-        output.str("");
-        output.clear();
-        handler.execute("REPLAY " + putsOnly, output);
-
-        CHECK(output.str().find("Hits: 0") != std::string::npos);
-        CHECK(output.str().find("Hit rate: N/A") != std::string::npos);
+        CHECK_EQ(run(handler, "REPLAY " + putsOnly),
+                 "Replay completed successfully.\n"
+                 "Requests processed: 1\n"
+                 "Hits: 0\n"
+                 "Misses: 0\n"
+                 "Evictions: 0\n"
+                 "Hit rate: N/A\n"
+                 "Cache totals so far (all operations): hits 2, misses 2, evictions 0\n");
 
         std::remove(putsOnly.c_str());
     }
+
+    // Evictions of one run are counted in that run.
+    {
+        const std::string evicting = "replay_test_evictions.txt";
+        {
+            std::ofstream file(evicting);
+            file << "PUT a 1\nPUT b 2\nPUT c 3\nPUT d 4\n";
+        }
+
+        const auto output = run(handler, "REPLAY " + evicting);
+        CHECK(cham::test::has(output, "Requests processed: 4\n"));
+        // The cache held apple and k; every PUT of a new key evicts the oldest entry.
+        CHECK(cham::test::has(output, "Evictions: 4\n"));
+
+        std::remove(evicting.c_str());
+    }
+
+    // Errors: a missing file and wrong usage.
+    CHECK(cham::test::has(run(handler, "REPLAY no_such_file.txt"), "Error: "));
+    CHECK_EQ(run(handler, "REPLAY"), "Error: Usage: REPLAY <filename>\n");
+    cham::cli::CommandHandler empty;
+    CHECK_EQ(run(empty, "REPLAY " + filename), "Error: Create a cache first.\n");
 
     std::remove(filename.c_str());
 

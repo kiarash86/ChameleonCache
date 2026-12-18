@@ -2,7 +2,7 @@
 // Every button does what one CLI command does :
 //   Create = CREATE   Change mode = MODE   GET / PUT / REMOVE / CLEAR
 //   Run workload = REPLAY    Compare = COMPARE (as a chart)
-#include "main_window.hpp"
+#include "cham/web/main_window.hpp"
 
 #include "cham/adaptive/adaptive_cache.hpp"
 #include "cham/core/cache_factory.hpp"
@@ -66,6 +66,22 @@ static QString orderText(PolicyType p)
         return "frequency order (LFU), most frequently used first";
 
     return "unknown order";
+}
+
+//////////////////////////////////////////////////////////
+// note of the first row of the table (the other end is always the next victim)
+static QString firstNote(PolicyType p)
+{
+    if(p==PolicyType::FIFO)
+        return "newest inserted";
+
+    if(p==PolicyType::LRU)
+        return "most recently used";
+
+    if(p==PolicyType::LFU)
+        return "most frequently used";
+
+    return "first";
 }
 
 //////////////////////////////////////////////////////////
@@ -312,7 +328,7 @@ void MainWindow::buildUi()
 
     log_=new QTextEdit();
     log_->setReadOnly(true);
-    log_->setMaximumHeight(130);
+    log_->setMaximumHeight(170);
 
     right->addWidget(lastLabel_);
     right->addWidget(modeLabel_);
@@ -409,9 +425,9 @@ void MainWindow::refresh()
     {
         note="";
         if(i==0)
-            note="first";
+            note=firstNote(shown);
         if(i==entries.size()-1)
-            note="next victim";
+            note=(i==0) ? firstNote(shown)+" / next victim" : QString("next victim");
 
         table_->setItem(static_cast<int>(i),0,new QTableWidgetItem(QString::number(i+1)));
         table_->setItem(static_cast<int>(i),1,new QTableWidgetItem(QString::fromStdString(entries[i].key)));
@@ -564,6 +580,40 @@ vector<Request> MainWindow::makeRequests(int workload) const
         return WorkloadGenerator::hotSetScanHotSetWithWrites(count,hot,seed);
 
     return WorkloadGenerator::changingHotSetWithWrites(count,hot,phase,seed);
+}
+
+//////////////////////////////////////////////////////////
+// runs ONE request of a workload on the main cache and describes what happened
+// (HIT / MISS / EVICTION), the same words as the buttons GET, PUT and REMOVE
+QString MainWindow::applyRequest(const Request &r)
+{
+    QString key=QString::fromStdString(r.key);
+
+    if(r.op==Request::Op::GET)
+    {
+        if(cache_->get(r.key))
+            return "GET "+key+"  ->  HIT";
+
+        return "GET "+key+"  ->  MISS";
+    }
+
+    if(r.op==Request::Op::PUT)
+    {
+        PutResult result=cache_->put(r.key,r.value);
+
+        if(result.evictedKey)
+            return "PUT "+key+"  ->  inserted   |   EVICTION: "+QString::fromStdString(*result.evictedKey);
+
+        if(result.inserted)
+            return "PUT "+key+"  ->  inserted";
+
+        return "PUT "+key+"  ->  value updated";
+    }
+
+    if(cache_->remove(r.key))
+        return "REMOVE "+key+"  ->  removed (not an eviction)";
+
+    return "REMOVE "+key+"  ->  not found";
 }
 
 //////////////////////////////////////////////////////////
@@ -761,6 +811,9 @@ void MainWindow::onRunWorkload()
     CacheStats before;
     CacheStats after;
     CacheStats run;
+    QString line;
+    size_t i;
+    const size_t kMaxTrace=300;
 
     if(!needCache())
         return;
@@ -770,7 +823,20 @@ void MainWindow::onRunWorkload()
         requests=makeRequests(workloadBox_->currentIndex());
 
         before=cache_->stats();
-        Replayer::run(*cache_,requests);
+
+        // the same work as Replayer::run, but every request is shown in the log
+        // (HIT / MISS / EVICTION); only the first kMaxTrace lines are written
+        for(i=0;i<requests.size();i++)
+        {
+            line=applyRequest(requests[i]);
+
+            if(i<kMaxTrace)
+                addLog("#"+QString::number(i+1)+"  "+line);
+            else if(i==kMaxTrace)
+                addLog("... (the trace shows the first "+QString::number(kMaxTrace)
+                       +" requests only, the numbers below count all of them)");
+        }
+
         after=cache_->stats();
     }
     catch(const exception &e)

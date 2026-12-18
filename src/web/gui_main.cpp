@@ -1,5 +1,5 @@
 // GUI of the cache project : starts the Qt application
-#include "main_window.hpp"
+#include "cham/web/main_window.hpp"
 
 #include <QApplication>
 

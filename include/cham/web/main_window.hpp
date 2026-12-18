@@ -93,6 +93,7 @@ class MainWindow : public QMainWindow
                                                       std::size_t capacity) const;
         void installCallback();
         std::vector<cham::workload::Request> makeRequests(int workload) const;
+        QString applyRequest(const cham::workload::Request &request);
 
     private slots:
         void onCreate();

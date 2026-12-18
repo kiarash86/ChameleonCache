@@ -1,27 +1,14 @@
 #include "helpers/check.hpp"
+#include "helpers/cli.hpp"
 #include "cham/adaptive/adaptive_cache.hpp"
 #include "cham/cli/command_handler.hpp"
 
 #include <sstream>
 #include <string>
 
-namespace {
-
-std::string run(cham::cli::CommandHandler& handler, const std::string& line) {
-    std::ostringstream output;
-    handler.execute(line, output);
-    return output.str();
-}
-
-bool has(const std::string& text, const std::string& part) {
-    return text.find(part) != std::string::npos;
-}
-
-std::size_t at(const std::string& text, const std::string& part) {
-    return text.find(part);
-}
-
-} // namespace
+using cham::test::at;
+using cham::test::has;
+using cham::test::run;
 
 int main() {
     // MODE ADAPTIVE keeps the order, the statistics and the LRU policy.
@@ -36,19 +23,27 @@ int main() {
         CHECK(at(before, "a : 1") < at(before, "c : 3"));
         CHECK(at(before, "c : 3") < at(before, "b : 2"));
 
-        CHECK(has(run(handler, "MODE ADAPTIVE"), "Policy changed successfully"));
+        CHECK_EQ(run(handler, "MODE ADAPTIVE"), "Policy changed successfully.\n");
 
-        auto display = run(handler, "DISPLAY");
-        CHECK(has(display, "Mode: ADAPTIVE (active: LRU)"));
-        CHECK(at(display, "a : 1") < at(display, "c : 3"));
-        CHECK(at(display, "c : 3") < at(display, "b : 2"));
+        CHECK_EQ(run(handler, "DISPLAY"),
+                 "Mode: ADAPTIVE (active: LRU)\n"
+                 "Order: recency order (LRU), most recently used first; the last entry is evicted next\n"
+                 "Cache (3/3)\n"
+                 "a : 1\n"
+                 "c : 3\n"
+                 "b : 2\n");
 
-        auto stats = run(handler, "STATS");
-        CHECK(has(stats, "Hits: 1"));
-        CHECK(has(stats, "Entries: 3"));
-        CHECK(has(stats, "Active policy: LRU"));
-        CHECK(has(stats, "Switches: 0"));
-        CHECK(has(stats, "Evaluations: 0"));
+        CHECK_EQ(run(handler, "STATS"),
+                 "Mode: ADAPTIVE\n"
+                 "Capacity: 3\n"
+                 "Entries: 3\n"
+                 "Hits: 1\n"
+                 "Misses: 0\n"
+                 "Evictions: 0\n"
+                 "Hit rate: 100.00%\n"
+                 "Active policy: LRU\n"
+                 "Switches: 0\n"
+                 "Evaluations: 0\n");
     }
 
     // A FIFO cache stays FIFO, with its order.
@@ -103,7 +98,7 @@ int main() {
     {
         cham::cli::CommandHandler handler;
         run(handler, "CREATE 2 ADAPTIVE");
-        CHECK(has(run(handler, "MODE ADAPTIVE"), "already using"));
+        CHECK_EQ(run(handler, "MODE ADAPTIVE"), "Cache is already using this policy.\n");
     }
 
     // AdaptiveCache::adoptState directly: counters restart, capacity must match.

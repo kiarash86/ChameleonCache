@@ -1,6 +1,8 @@
 #include "helpers/check.hpp"
 #include "cham/cli/command_parser.hpp"
 
+#include <stdexcept>
+
 int main() {
     using cham::cli::CommandParser;
 
@@ -28,6 +30,33 @@ int main() {
     CHECK(extraSpaces.name == "GET");
     CHECK(extraSpaces.arguments.size() == 1);
     CHECK(extraSpaces.arguments[0] == "apple");
+
+    // Double quotes keep spaces inside one argument.
+    const auto quoted = CommandParser::parse("PUT key \"hello   big world\"");
+
+    CHECK(quoted.arguments.size() == 2);
+    CHECK(quoted.arguments[1] == "hello   big world");
+
+    const auto escaped = CommandParser::parse("PUT k \"a\\\"b\\\\c\"");
+
+    CHECK(escaped.arguments.size() == 2);
+    CHECK(escaped.arguments[1] == "a\"b\\c");
+
+    const auto emptyValue = CommandParser::parse("PUT k \"\"");
+
+    CHECK(emptyValue.arguments.size() == 2);
+    CHECK(emptyValue.arguments[1].empty());
+
+    // A quote that is not closed is an error.
+    bool thrown = false;
+
+    try {
+        CommandParser::parse("PUT k \"open");
+    } catch (const std::invalid_argument&) {
+        thrown = true;
+    }
+
+    CHECK(thrown);
 
     return 0;
 }

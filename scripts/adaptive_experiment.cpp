@@ -2,12 +2,8 @@
 //
 // build and run (from the proect folder):
 //   cmake --build build --target adaptive_experiment
-<<<<<<< HEAD
-//   ./build/adaptive_experiment              one run with seed 1 (all tables and every policy change)
-=======
 //   ./build/adaptive_experiment              one run with seed 1 (all tables and every policy change),
 //                                            also writes results/adaptive_experiment.csv
->>>>>>> origin/main
 //   ./build/adaptive_experiment --seeds 10   seeds 1..10 : mean, min and max of every number
 //
 // All numbers of the report must come from the output of this program.
@@ -18,10 +14,7 @@
 
 #include <algorithm>
 #include <cstdlib>
-<<<<<<< HEAD
-=======
 #include <fstream>
->>>>>>> origin/main
 #include <iomanip>
 #include <iostream>
 #include <random>
@@ -35,12 +28,9 @@ using namespace cham::core;
 const size_t CAPACITY=6;
 const size_t N=4000;            // number of requests
 const unsigned DEFAULT_SEED=1;
-<<<<<<< HEAD
-=======
 
 // CSV of the single-seed run (results/adaptive_experiment.csv). Closed in --seeds mode : no rows are written.
 static ofstream csv;
->>>>>>> origin/main
 
 //////////////////////////////////////////////////////////
 // a few keys are asked again and again (70 percent), the others are noise
@@ -432,15 +422,12 @@ int main(int argc,char **argv)
         return 1;
     }
 
-<<<<<<< HEAD
-=======
     csv.open("results/adaptive_experiment.csv");
     if(csv.is_open())
         csv<<"section,workload,policy,W,E,hits,misses,hit_rate,evictions,evaluations,switches\n";
     else
         cerr<<"warning: cannot write results/adaptive_experiment.csv (run from the project folder)"<<endl;
 
->>>>>>> origin/main
     vector<string> change=changingHotSet(DEFAULT_SEED);
     const size_t ws[]={10,20,50,100,200,400};
     const size_t es[]={1,5,10,25,50,100,200};

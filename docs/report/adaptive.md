@@ -8,11 +8,7 @@ Every number in this section comes from the real output of `scripts/adaptive_exp
 
 1. Every GET: the key is saved in a `RingBuffer` of size W (the oldest key makes room for the newest). PUT and REMOVE are never saved in the window.
 2. The first evaluation happens exactly at GET number W, then after every E new GETs (condition `(gets - W) % E == 0`, decision 22).
-<<<<<<< HEAD
-3. At every evaluation two new, empty shadow caches are built, one FIFO and one LRU, with exactly the capacity of the real cache (from `CacheFactory`).
-=======
 3. At every evaluation two new, empty shadow caches are built, one FIFO and one LRU (from `CacheFactory`). They behave as if they had the capacity of the real cache, but they are built with `min(capacity, window size)` entries, because they cannot see more different keys than the window has (decision 39).
->>>>>>> origin/main
 4. The W keys of the window are given to both shadows, oldest first, with cache-aside behaviour (section 2).
 5. The shadow with more hits wins. Both shadows get the same number of GETs, so this is the same as the higher hit rate. On a tie the current policy stays (decision 25).
 6. If the winner differs from the current policy, the policy of the real cache is changed and `switches()` grows by one. `evaluations()` counts every evaluation.
@@ -134,19 +130,6 @@ Design analysis, worst case: one evaluation can cause at most one change, so if 
 
 ### Evaluation
 
-<<<<<<< HEAD
-The project text says one evaluation is O(W), that is, O(W/E) amortized per request. In our code the cost of one evaluation also depends on the capacity: every evaluation builds two new shadow caches with the capacity of the real cache, and a cache reserves its hash index for `min(capacity, 2^20)` entries when it is built (`reserveForCapacity`). So one evaluation costs O(W + min(capacity, 2^20)). Measured with W=100:
-
-| Capacity n | One evaluation (ms) | Building one empty cache (ms) | One GET hit (ns) |
-|---|---|---|---|
-| 1,000 | 0.0092 | 0.0002 | 32.5 |
-| 10,000 | 0.0229 | 0.0034 | 47.8 |
-| 100,000 | 0.2211 | 0.0363 | 99.0 |
-| 1,000,000 | 2.6080 | 0.6726 | 237.1 |
-| 2,000,000 | 2.5477 | 0.6246 | 270.0 |
-
-The evaluation time grows with the capacity and stops growing at 2,000,000, where the reserve limit (2^20 = 1,048,576 entries) applies. Building one empty cache alone has the same shape, which points to the reserved hash index as the reason. At capacity 100,000 and E=25, one evaluation costs about 0.0088 ms per GET when spread over E GETs (0.2211 / 25, derived from the table), compared with about 99 ns for a GET hit. With the small capacities of our experiments (capacity 6) this cost is negligible. We have not changed the code; this is an open point in `docs/decisions.md`.
-=======
 The project text says one evaluation is O(W), that is, O(W/E) amortized per request. Our first version did not keep this: every evaluation built two new shadow caches with the full capacity of the real cache, and a cache reserves its hash index for `min(capacity, 2^20)` entries when it is built (`reserveForCapacity`), so one evaluation cost O(W + min(capacity, 2^20)). With W=100 it took 0.0092 ms at capacity 1,000, 0.2211 ms at 100,000 and 2.6080 ms at 1,000,000.
 
 We changed this (decision 39). The window holds W GETs, so a shadow never sees more than W different keys, and a shadow with `min(capacity, window size)` entries never evicts earlier than one with the full capacity. Its hits, misses and evictions are exactly the same; a test compares both versions on many windows and capacities. Now one evaluation costs O(W) and does not depend on the capacity. Measured with W=100 (median of 7 runs, `scripts/bench_switch.cpp`):
@@ -160,7 +143,6 @@ We changed this (decision 39). The window holds W GETs, so a shadow never sees m
 | 2,000,000 | 0.0089 | 1.0927 | 440.4 |
 
 The evaluation time is now about 0.007 to 0.009 ms for every capacity, while building one empty cache still grows with the capacity (the reserved hash index). The evaluation no longer builds a cache of that size. Spread over E=25 GETs, one evaluation costs about 0.0003 ms (about 340 ns) per GET at every capacity, compared with 8.8 microseconds per GET at capacity 100,000 before the change.
->>>>>>> origin/main
 
 ### Memory
 

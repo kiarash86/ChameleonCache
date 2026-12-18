@@ -36,7 +36,7 @@ target_include_directories(cham_core INTERFACE
 )
 target_link_libraries(cham_core INTERFACE cham_options)
 
-# Adaptive module - Person B
+# Adaptive module
 add_library(cham_adaptive STATIC
     src/adaptive/ringbuffer.cpp
     src/adaptive/policy_evaluator.cpp
@@ -64,7 +64,7 @@ target_link_libraries(cham_cli PUBLIC cham_workload cham_adaptive cham_core cham
 
 add_executable(chameleon src/main.cpp)
 target_link_libraries(chameleon PRIVATE cham_cli)
-# Experiment of the adaptive policy (Person B): FIFO vs LRU vs Adaptive, effect of W and E
+# Experiment of the adaptive policy: FIFO vs LRU vs Adaptive, effect of W and E
 add_executable(adaptive_experiment scripts/adaptive_experiment.cpp)
 target_link_libraries(adaptive_experiment PRIVATE cham_adaptive)
 
@@ -75,9 +75,7 @@ if(CHAM_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
 endif()
-
-# ---- GUI (Qt Widgets) : add at the END of the main CMakeLists.txt ----
-# Change the source paths if your folders have other names.
+# ---- GUI (Qt Widgets) : replace the old GUI block at the END of the main CMakeLists.txt ----
 find_package(Qt6 COMPONENTS Widgets QUIET)
 if(NOT Qt6_FOUND)
     find_package(Qt5 REQUIRED COMPONENTS Widgets)
@@ -86,25 +84,17 @@ endif()
 set(CMAKE_AUTOMOC ON)
 
 add_executable(cham_gui
-    src/gui/gui_main.cpp
-    src/gui/main_window.cpp
-    src/gui/main_window.hpp
-    src/adaptive/adaptive_cache.cpp
-    src/adaptive/policy_evaluator.cpp
-    src/adaptive/ringbuffer.cpp
-    src/workload/replayer.cpp
-    src/workload/workload_generator.cpp
-    src/workload/workload_io.cpp)
+    src/web/gui_main.cpp
+    src/web/main_window.cpp
+    include/cham/web/main_window.hpp)
 
-target_include_directories(cham_gui PRIVATE include src/gui)
+# the GUI uses the same libraries as the CLI (no copied sources)
+target_include_directories(cham_gui PRIVATE include)
 target_compile_features(cham_gui PRIVATE cxx_std_17)
+target_link_libraries(cham_gui PRIVATE cham_adaptive cham_workload cham_core)
 
 if(Qt6_FOUND)
     target_link_libraries(cham_gui PRIVATE Qt6::Widgets)
 else()
     target_link_libraries(cham_gui PRIVATE Qt5::Widgets)
 endif()
-
-
-
-# ---- GUI (Qt Widgets) : add at the END of the main CMakeL

@@ -1,14 +1,7 @@
 # Architecture Decision Records
 
-<<<<<<< HEAD
-Status on  2026-12-18: items 1-22 and 24-33 describe the current implementation.
-Item 23's cache-conversion behavior is closed. The evaluation-reservation cost is documented
-separately in item 33. The team should review these decisions together.
-=======
-Status on 2026-12-18: items 1-22 and 24-39 are decided. Item 23 is kept as is and
-still to be checked.
-The team should still read the list once together (see the end of the file).
->>>>>>> origin/main
+Status on 2026-12-18: items 1-42 are recorded decisions. Item 23 was closed by item 39.
+The team should still review the list together (see the end of the file).
 
 
 1. List order: front is newest/MRU; back is the next eviction candidate.
@@ -39,6 +32,10 @@ The team should still read the list once together (see the end of the file).
     entries and ordering structures but is silent about statistics; the adaptive module
     needs fresh counters for its shadow caches. Decided 2026-12-18: the CLI's CLEAR also
     resets the statistics.
+    Reason (for the presentation): CLEAR starts a new experiment, so the hit rate of entries that no
+    longer exist must not count for the new content. It is the same in every policy and matches
+    `AdaptiveCache::clear()` (item 26), where the window is reset too. The CLI says it in its
+    message: "Cache cleared. Statistics were reset."
 18. The hash index stores each key once, as a std::string_view into the key held by the list
     node (rule: erase or re-key the index entry before the node's key changes or the node is
     destroyed). It is sized up front for min(capacity, 2^20) entries at load factor 0.5, so
@@ -47,7 +44,7 @@ The team should still read the list once together (see the end of the file).
     effect and the result may be ignored, e.g. when a shadow cache replays requests.
 20. A capacity typed by the user must go through `CacheFactory::checkedCapacity(long long)`
     before it becomes a std::size_t, so that "-1" is rejected instead of wrapping around.
-21. Adaptive module (person B): `AdaptiveCache::policy()` returns `ADAPTIVE`; the FIFO/LRU policy
+21. Adaptive module: `AdaptiveCache::policy()` returns `ADAPTIVE`; the FIFO/LRU policy
     that is really used now is `activePolicy()`.
 22. Evaluation time: the first evaluation happens exactly at GET number W, then at W+E, W+2E, ...
     (`(gets - W) % E == 0`). PUT and REMOVE are not saved in the window and do not count.
@@ -68,39 +65,25 @@ The team should still read the list once together (see the end of the file).
     last evaluation and the statistics. The active policy is kept (a mode, not data).
 27. `setPolicy()` (manual change) is not counted in `switches()`; only changes decided by an
     evaluation are counted. `evaluations()` and `switches()` are kept for the Changing Hot Set report.
-<<<<<<< HEAD
-28. CLI output format follows the project text (section 16, item 6): `HIT: v`,
-    `MISS: key not found`, `OK  (evicted X)`, `NOT PRESENT (no change)`. Hit and miss counts
-    in REPLAY come from GET only (same rule as item 7).
-=======
 28. CLI output format follows the example output in the user-interface part of the project text
     (the text says the design of commands and output is ours, and the example is only for
     understanding, so we copied its wording): `HIT: v`, `MISS: key not found`, `OK` or
     `OK  (evicted X)` for PUT, `OK  (removed)` or `NOT PRESENT (no change)` for REMOVE. Hit and miss
     counts in REPLAY come from GET only (same rule as item 7).
->>>>>>> origin/main
 29. `CREATE n` needs only the capacity; the policy defaults to FIFO. A policy can be given as an
     optional second word (`FIFO`, `LRU`, `LFU`, `ADAPTIVE`) and changed later with `MODE`.
-30. Bonus, second category (15 points): the local web app (GUI), instead of CSV and charts.
-    The cache logic stays in C++; the web page only shows state and sends requests. The GUI needs
-    automated tests and a section in the report.
-31. Using HTML, CSS and JavaScript for the front end needs the instructor's approval.
-    Status: approved by the instructor (recorded 2026-12-18, as reported by the team).
+30. Bonus, second category (15 points): the available alternatives are a local web app (GUI)
+    or CSV output and charts. The implemented project option is CSV output plus SVG charts;
+    the GUI alternative is not implemented. The CSV is produced by `adaptive_experiment` and
+    consumed by `plot_results` (see `docs/report/cli-workloads.md`).
+31. HTML/CSS/JavaScript approval was recorded by the team, but does not indicate that a GUI
+    was delivered; the selected implemented alternative is CSV and SVG charts (item 30).
 32. `AdaptiveCache::get()` is all-or-nothing: the copy of the key for the window and the real GET
     come first, and storing the key in the window cannot throw. If memory runs out during an
     evaluation, that evaluation is skipped as a whole (nothing changes, it is not counted in
     `evaluations()`), the GET still succeeds, and the next evaluation happens after E more GETs.
     Checked by fault injection in tests/adaptive/test_adaptive_alloc.cpp.
 
-<<<<<<< HEAD
-33. Shadow-cache reservation during adaptive evaluation: each evaluation creates FIFO and LRU
-    shadow caches, and each cache reserves its hash index for min(capacity, 2^20) entries.
-    Therefore the evaluation cost is O(W + min(capacity, 2^20)), rather than O(W) alone.
-    With W=100, measured evaluation times are about 0.0092 ms at capacity 1,000, 0.22 ms at
-    capacity 100,000 and 2.6 ms at capacity 1,000,000 (docs/report/adaptive.md, section 6).
-    Decision for the current code: keep the existing reservation behavior; reducing shadow-cache
-    reservations is a possible future optimization, not part of the current implementation.
-=======
 33. `DISPLAY` prints the mode and the order (items 1, 13: first line is newest/most useful, last line is the
     next eviction victim). For ADAPTIVE it also shows the active policy and uses its order.
 34. `SEED` needs no cache. `GENERATE HOTSET|SCAN|CHANGING ... <file>` builds a workload with the stored
@@ -128,6 +111,17 @@ The team should still read the list once together (see the end of the file).
     Measured with W=100 (`scripts/bench_switch.cpp`, median of 7 runs): before, 0.0092 ms (capacity
     1,000), 0.2211 ms (100,000) and 2.6080 ms (1,000,000); after, 0.0084, 0.0085 and 0.0067 ms.
     The table is in docs/report/adaptive.md, section 6.
->>>>>>> origin/main
+
+40. CLI input is checked before it is used. `CREATE` needs a whole number (`abc`, `5x`, `5.5` and `+5`
+    are errors, `-3` and `0` are "capacity must be a positive integer", a number that does not fit
+    is "capacity is too large"); `SEED` needs a non-negative whole number (`-1` is an error and is
+    never turned into 2^64-1); an unknown policy is named in the message. Every message says what
+    was wrong and what is expected.
+41. Command lines may contain double quotes: `PUT D "hello   world"` keeps the spaces (`\"` and `\\`
+    work inside quotes). Without quotes, `PUT D hello world` joins the words with one space. A quote
+    that is not closed is an error, not a crash.
+42. The program (`chameleon`) has a prompt `cache> ` and a message at the end of the input
+    (Ctrl+D) in interactive mode. `chameleon <file>` runs the commands of a script file without
+    prompt, banner or end message, so its output can be compared in tests and demos.
 
 Review these decisions together in the next team meeting.

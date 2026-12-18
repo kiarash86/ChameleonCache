@@ -1,0 +1,5 @@
+CREATE 2 LRU
+PUT a "hello world"
+GET a
+STATS
+EXIT

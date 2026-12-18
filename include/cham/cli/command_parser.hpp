@@ -12,6 +12,7 @@ struct Command {
 
 class CommandParser {
 public:
+    // Throws std::invalid_argument if a double quote is not closed.
     static Command parse(const std::string& line);
 };
 
