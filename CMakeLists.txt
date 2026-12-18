@@ -9,6 +9,9 @@ option(CHAM_SANITIZE "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OF
 option(CHAM_BUILD_TESTS "Build automated tests" ON)
 option(CHAM_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 
+option(CHAM_BUILD_GUI "Build the Qt Widgets GUI (needs Qt5 or Qt6)" OFF)
+
+
 add_library(cham_options INTERFACE)
 
 # MATCHES also covers AppleClang, whose compiler id is "AppleClang", not "Clang".
@@ -75,26 +78,27 @@ if(CHAM_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
 endif()
-# ---- GUI (Qt Widgets) : replace the old GUI block at the END of the main CMakeLists.txt ----
-find_package(Qt6 COMPONENTS Widgets QUIET)
-if(NOT Qt6_FOUND)
-    find_package(Qt5 REQUIRED COMPONENTS Widgets)
+if(CHAM_BUILD_GUI)
+    find_package(Qt6 COMPONENTS Widgets QUIET)
+    if(NOT Qt6_FOUND)
+        find_package(Qt5 REQUIRED COMPONENTS Widgets)
+    endif()
+
+    set(CMAKE_AUTOMOC ON)
+
+    add_executable(cham_gui
+        src/web/gui_main.cpp
+        src/web/main_window.cpp
+        include/cham/web/main_window.hpp)
+
+    target_include_directories(cham_gui PRIVATE include)
+    target_compile_features(cham_gui PRIVATE cxx_std_17)
+    target_link_libraries(cham_gui PRIVATE cham_adaptive cham_workload cham_core)
+
+    if(Qt6_FOUND)
+        target_link_libraries(cham_gui PRIVATE Qt6::Widgets)
+    else()
+        target_link_libraries(cham_gui PRIVATE Qt5::Widgets)
+    endif()
 endif()
 
-set(CMAKE_AUTOMOC ON)
-
-add_executable(cham_gui
-    src/web/gui_main.cpp
-    src/web/main_window.cpp
-    include/cham/web/main_window.hpp)
-
-# the GUI uses the same libraries as the CLI (no copied sources)
-target_include_directories(cham_gui PRIVATE include)
-target_compile_features(cham_gui PRIVATE cxx_std_17)
-target_link_libraries(cham_gui PRIVATE cham_adaptive cham_workload cham_core)
-
-if(Qt6_FOUND)
-    target_link_libraries(cham_gui PRIVATE Qt6::Widgets)
-else()
-    target_link_libraries(cham_gui PRIVATE Qt5::Widgets)
-endif()
