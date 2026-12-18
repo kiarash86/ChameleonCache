@@ -86,3 +86,7 @@ set_tests_properties(cham_cli_script PROPERTIES
 
 add_test(NAME cham_cli_missing_script COMMAND chameleon no_such_script_file.txt)
 set_tests_properties(cham_cli_missing_script PROPERTIES WILL_FAIL TRUE)
+
+# The logic of the local web page (the same commands as the buttons of the page).
+cham_add_test(cham_web_app_tests web/test_web_app.cpp)
+target_link_libraries(cham_web_app_tests PRIVATE cham_web)

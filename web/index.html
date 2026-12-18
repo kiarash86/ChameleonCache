@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adaptive Cache Simulator</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<h1>Adaptive Cache Simulator</h1>
+
+<div class="main">
+
+  <!-- left : controls -->
+  <div class="left">
+
+    <fieldset>
+      <legend>Cache settings</legend>
+      <label>Capacity <input id="capacity" type="number" min="1" max="1000000" value="3"></label>
+      <label>Policy
+        <select id="policy">
+          <option>FIFO</option>
+          <option>LRU</option>
+          <option>LFU</option>
+          <option>ADAPTIVE</option>
+        </select>
+      </label>
+      <label>Window W (adaptive) <input id="w" type="number" min="1" max="100000" value="100"></label>
+      <label>Interval E (adaptive) <input id="e" type="number" min="1" max="100000" value="25"></label>
+      <div class="two">
+        <button onclick="do_create()">Create</button>
+        <button onclick="do_mode()">Change mode</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Commands</legend>
+      <label>Key <input id="key" type="text" autocomplete="off"></label>
+      <label>Value <input id="value" type="text" autocomplete="off"></label>
+      <div class="three">
+        <button onclick="do_get()">GET</button>
+        <button onclick="do_put()">PUT</button>
+        <button onclick="do_remove()">REMOVE</button>
+      </div>
+      <button class="full" onclick="do_clear()">CLEAR</button>
+    </fieldset>
+
+    <fieldset>
+      <legend>Workload</legend>
+      <label>Workload
+        <select id="workload">
+          <option value="0">Repeated Hot Set</option>
+          <option value="1">Sequential Scan</option>
+          <option value="2">Changing Hot Set</option>
+        </select>
+      </label>
+      <label>Requests <input id="requests" type="number" min="1" max="1000000" value="200"></label>
+      <label>Hot set size <input id="hot" type="number" min="1" max="100000" value="5"></label>
+      <label>Phase length <input id="phase" type="number" min="1" max="1000000" value="50"></label>
+      <label>Seed <input id="seed" type="number" min="0" max="2000000000" value="42"></label>
+      <div class="two">
+        <button onclick="do_run()">Run workload</button>
+        <button onclick="do_compare()">Compare policies</button>
+      </div>
+    </fieldset>
+
+  </div>
+
+  <!-- right : what the cache shows -->
+  <div class="right">
+    <div id="last" class="last blue">Create a cache to start.</div>
+    <div id="mode"></div>
+    <div id="order"></div>
+    <div id="stats"></div>
+    <div id="adaptive"></div>
+
+    <table>
+      <thead>
+        <tr><th>#</th><th>Key</th><th>Value</th><th>Freq</th><th>Note</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+
+    <canvas id="chart" width="720" height="260"></canvas>
+
+    <pre id="log"></pre>
+  </div>
+
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

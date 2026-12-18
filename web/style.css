@@ -1,0 +1,156 @@
+/* dark page, two columns : controls on the left, live view on the right */
+body
+{
+    background: #0d1117;
+    color: #c9d1d9;
+    font-family: Arial, sans-serif;
+    font-size: 14px;
+    margin: 0;
+    padding: 12px 18px;
+}
+
+h1
+{
+    font-size: 20px;
+    margin: 0 0 12px 0;
+}
+
+.main
+{
+    display: flex;
+    gap: 18px;
+    align-items: flex-start;
+}
+
+.left
+{
+    width: 290px;
+    flex: none;
+}
+
+.right
+{
+    flex: 1;
+    min-width: 0;
+}
+
+fieldset
+{
+    border: 1px solid #30363d;
+    margin: 0 0 10px 0;
+    padding: 8px 10px;
+}
+
+legend
+{
+    padding: 0 6px;
+}
+
+label
+{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 5px 0;
+}
+
+input, select
+{
+    background: #161b22;
+    color: #c9d1d9;
+    border: 1px solid #30363d;
+    border-radius: 3px;
+    padding: 4px;
+    width: 120px;
+}
+
+button
+{
+    background: #238636;
+    color: white;
+    border: none;
+    border-radius: 3px;
+    padding: 6px;
+    cursor: pointer;
+}
+
+button:hover
+{
+    background: #2ea043;
+}
+
+.two, .three
+{
+    display: grid;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.two   { grid-template-columns: 1fr 1fr; }
+.three { grid-template-columns: 1fr 1fr 1fr; }
+
+.full
+{
+    width: 100%;
+    margin-top: 6px;
+}
+
+.last
+{
+    font-weight: bold;
+    margin-bottom: 6px;
+}
+
+.blue   { color: #58a6ff; }
+.green  { color: #3fb950; }
+.red    { color: #f85149; }
+.yellow { color: #d29922; }
+
+.right div
+{
+    margin: 3px 0;
+}
+
+table
+{
+    width: 100%;
+    border-collapse: collapse;
+    background: #161b22;
+    margin: 8px 0;
+}
+
+th, td
+{
+    border: 1px solid #30363d;
+    padding: 4px 8px;
+    text-align: left;
+}
+
+tr.victim td
+{
+    background: #5a1e1e;
+}
+
+canvas
+{
+    display: block;
+    max-width: 100%;
+    background: #161b22;
+}
+
+pre
+{
+    background: #161b22;
+    border: 1px solid #30363d;
+    height: 170px;
+    overflow: auto;
+    margin: 8px 0 0 0;
+    padding: 6px;
+    white-space: pre-wrap;
+}
+
+@media (max-width: 800px)
+{
+    .main { flex-direction: column; }
+    .left { width: 100%; }
+}

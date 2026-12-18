@@ -7,7 +7,7 @@ A C++17 cache engine implementing FIFO, LRU, LFU and an adaptive replacement pol
 - **core** (list, FIFO, LRU, LFU, policy conversion): implemented and tested.
 - **adaptive** (ring buffer, policy evaluator, adaptive cache, W/E experiment): implemented and tested.
 - **workload** (generators, file I/O, replay), **cli**, **report** (COMPARE table, CSV, SVG charts): implemented and tested.
-- **bonus**: LFU cache policy and experiment CSV/SVG charts are implemented. The optional Qt GUI is implemented (`cham_gui`, built only with `-DCHAM_BUILD_GUI=ON`).
+- **bonus**: LFU cache policy and experiment CSV/SVG charts are implemented. The optional GUI is a local web page (`cham_server` + `web/`); no extra library is needed.
 
 ## Build and test
 
@@ -18,15 +18,15 @@ ctest --test-dir build --output-on-failure
 ```
 
 Useful options: `-DCMAKE_BUILD_TYPE=Release` (the tests also pass without `assert`),
-`-DCHAM_WARNINGS_AS_ERRORS=ON`, `-DCHAM_BUILD_GUI=ON` (needs Qt5 or Qt6 Widgets; off by default).
+`-DCHAM_WARNINGS_AS_ERRORS=ON`.
 
-## Run the GUI
+## Run the GUI (local web page)
 
 ```bash
-cmake -S . -B build -DCHAM_BUILD_GUI=ON
-cmake --build build --target cham_gui
-./build/cham_gui
+./build/cham_server            # then open http://127.0.0.1:8080 in the browser
 ```
+
+`cham_server [port] [web_folder]` serves the three files of `web/` (`index.html`, `style.css`, `app.js`) and runs the real C++ cache; the page only shows the answers. It listens on 127.0.0.1 only. On Windows (MSVC command prompt): `build\cham_server.exe`.
 
 ## Run the CLI
 

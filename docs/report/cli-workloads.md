@@ -82,10 +82,10 @@ than an independently re-read copy of the external specification.
 - **Bonus category 2 — CSV output and SVG charts (instead of GUI):** implemented by
   `scripts/adaptive_experiment.cpp` and `scripts/plot_results.cpp`, with checked-in
   output artifacts under `results/` and `docs/report/charts/`.
-- **GUI option:** a Qt Widgets GUI is implemented as the optional `cham_gui` target
-  (`src/web/main_window.cpp`, `src/web/gui_main.cpp`, `include/cham/web/main_window.hpp`).
-  It is built only with `-DCHAM_BUILD_GUI=ON` and needs Qt5 or Qt6. The browser-based
-  UI described in `web/README.md` is a planned design only and is not implemented.
+- **GUI option:** a local web page is implemented: the program `cham_server`
+  (`src/web/web_app.cpp`, `src/web/http_server.cpp`, `src/web/server_main.cpp`) serves
+  `web/index.html`, `web/style.css` and `web/app.js` and runs the real C++ cache; the
+  browser only shows the answers. It needs no extra library (see `web/README.md`).
 
 ## Technical PDF status
 
