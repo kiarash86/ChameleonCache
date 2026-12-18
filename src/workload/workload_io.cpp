@@ -67,4 +67,33 @@ std::vector<Request> WorkloadIO::load(const std::string& filename) {
     return requests;
 }
 
+void WorkloadIO::save(const std::string& filename,
+                      const std::vector<Request>& requests) {
+    std::ofstream file(filename);
+
+    if (!file) {
+        throw std::runtime_error("Cannot write workload file: " + filename);
+    }
+
+    for (const auto& request : requests) {
+        switch (request.op) {
+            case Request::Op::GET:
+                file << "GET " << request.key << '\n';
+                break;
+            case Request::Op::PUT:
+                file << "PUT " << request.key << ' ' << request.value << '\n';
+                break;
+            case Request::Op::REMOVE:
+                file << "REMOVE " << request.key << '\n';
+                break;
+        }
+    }
+
+    file.flush();
+
+    if (!file) {
+        throw std::runtime_error("Failed to write workload file: " + filename);
+    }
+}
+
 } // namespace cham::workload

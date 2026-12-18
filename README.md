@@ -26,7 +26,20 @@ Useful options: `-DCMAKE_BUILD_TYPE=Release` (the tests also pass without `asser
 ./build/chameleon
 ```
 
-Commands: `CREATE`, `PUT`, `GET`, `REMOVE`, `DISPLAY`, `STATS`, `MODE`, `CLEAR`, `SEED`, `REPLAY`, `COMPARE`, `EXIT`.
+Commands: `CREATE`, `PUT`, `GET`, `REMOVE`, `DISPLAY`, `STATS`, `MODE`, `CLEAR`, `SEED`, `GENERATE`, `REPLAY`, `COMPARE`, `EXIT`.
+
+Generate a random workload with a seed, save it and replay it:
+
+```
+SEED 42
+GENERATE HOTSET 1000 10 workloads/hot.txt
+GENERATE SCAN 1000 5 workloads/scan.txt
+GENERATE CHANGING 1000 10 250 workloads/changing.txt
+CREATE 5 LRU
+REPLAY workloads/hot.txt
+```
+
+`SCAN` is the Sequential Scan scenario: a hot set, then a scan where every key is used once, then the hot set again. The same seed always gives the same file. `SEED` does not need a cache.
 
 ## All experiments (table, CSV and charts)
 

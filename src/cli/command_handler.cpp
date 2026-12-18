@@ -3,6 +3,7 @@
 #include "cham/adaptive/adaptive_cache.hpp"
 #include "cham/core/cache_factory.hpp"
 
+#include "cham/workload/workload_generator.hpp"
 #include "cham/workload/workload_io.hpp"
 #include "cham/workload/replayer.hpp"
 
@@ -12,6 +13,7 @@
 #include <stdexcept>
 #include <algorithm>
 #include <cctype>
+#include <vector>
 
 namespace cham::cli {
 
@@ -31,9 +33,53 @@ cham::core::PolicyType parsePolicy(const std::string& name) {
     if (policy == "ADAPTIVE") return cham::core::PolicyType::ADAPTIVE;
 
     throw std::invalid_argument("Unknown policy");
-} // namespace
-
 }
+
+const char* policyName(cham::core::PolicyType policy) {
+    switch (policy) {
+        case cham::core::PolicyType::FIFO: return "FIFO";
+        case cham::core::PolicyType::LRU: return "LRU";
+        case cham::core::PolicyType::LFU: return "LFU";
+        case cham::core::PolicyType::ADAPTIVE: return "ADAPTIVE";
+    }
+    return "UNKNOWN";
+}
+
+// Describes the order of DISPLAY: the first line is the newest/most useful
+// entry and the last line is the next eviction victim (decisions.md, items 1, 13).
+const char* orderDescription(cham::core::PolicyType policy) {
+    switch (policy) {
+        case cham::core::PolicyType::FIFO:
+            return "insertion order (FIFO), newest first";
+        case cham::core::PolicyType::LRU:
+            return "recency order (LRU), most recently used first";
+        case cham::core::PolicyType::LFU:
+            return "frequency order (LFU), most frequently used first";
+        case cham::core::PolicyType::ADAPTIVE:
+            break;
+    }
+    return "unknown order";
+}
+
+// Parses a non-negative whole number; rejects empty text, signs and suffixes.
+std::size_t parseCount(const std::string& text, const char* what) {
+    if (text.empty() ||
+        text.find_first_not_of("0123456789") != std::string::npos)
+        throw std::invalid_argument(std::string("Invalid ") + what + ": " + text);
+
+    std::size_t used = 0;
+    unsigned long long value = 0;
+
+    try {
+        value = std::stoull(text, &used);
+    } catch (const std::out_of_range&) {
+        throw std::invalid_argument(std::string(what) + " is too large: " + text);
+    }
+
+    return static_cast<std::size_t>(value);
+}
+
+} // namespace
 
 CommandHandler::CommandHandler() = default;
 
@@ -54,14 +100,17 @@ void CommandHandler::execute(const std::string& line, std::ostream& output) {
         }
 
         if (command.name == "CREATE") {
-            if (args.size() != 2)
-                throw std::invalid_argument("Usage: CREATE <capacity> <policy>");
+            if (args.empty() || args.size() > 2)
+                throw std::invalid_argument(
+                    "Usage: CREATE <capacity> [FIFO|LRU|LFU|ADAPTIVE]");
 
             long long requested = std::stoll(args[0]);
             std::size_t capacity =
                 cham::core::CacheFactory::checkedCapacity(requested);
 
-            auto policy = parsePolicy(args[1]);
+            // The policy is optional; the default is FIFO (decisions.md, item 29).
+            auto policy = args.size() == 2 ? parsePolicy(args[1])
+                                           : cham::core::PolicyType::FIFO;
 
             if (policy == cham::core::PolicyType::ADAPTIVE) {
                 cache_ = std::make_unique<cham::adaptive::AdaptiveCache>(capacity);
@@ -70,6 +119,72 @@ void CommandHandler::execute(const std::string& line, std::ostream& output) {
             }
 
             output << "Cache created successfully.\n";
+            return;
+        }
+
+        // SEED and GENERATE do not need a cache: the seed belongs to the
+        // workload generator, not to the cache.
+        if (command.name == "SEED") {
+            if (args.size() != 1)
+                throw std::invalid_argument("Usage: SEED <number>");
+
+            std::size_t used = 0;
+            unsigned long long value = std::stoull(args[0], &used);
+
+            if (used != args[0].size())
+                throw std::invalid_argument("Invalid seed");
+
+            seed_ = static_cast<std::uint64_t>(value);
+            output << "Seed set to " << seed_ << '\n';
+            return;
+        }
+
+        if (command.name == "GENERATE") {
+            const char* usage =
+                "Usage: GENERATE HOTSET <requests> <hot-set-size> <file> | "
+                "SCAN <requests> <hot-set-size> <file> | "
+                "CHANGING <requests> <hot-set-size> <phase-length> <file>";
+
+            if (args.empty())
+                throw std::invalid_argument(usage);
+
+            std::string pattern = args[0];
+            std::transform(pattern.begin(), pattern.end(), pattern.begin(),
+                [](unsigned char ch) {
+                    return static_cast<char>(std::toupper(ch));
+                });
+
+            std::vector<cham::workload::Request> requests;
+            std::string filename;
+
+            if (pattern == "HOTSET" && args.size() == 4) {
+                requests = cham::workload::WorkloadGenerator::repeatedHotSetWithWrites(
+                    parseCount(args[1], "request count"),
+                    parseCount(args[2], "hot set size"), seed_);
+                filename = args[3];
+            } else if (pattern == "SCAN" && args.size() == 4) {
+                // Hot Set, then Scan, then Hot Set again (project text).
+                requests = cham::workload::WorkloadGenerator::hotSetScanHotSetWithWrites(
+                    parseCount(args[1], "request count"),
+                    parseCount(args[2], "hot set size"), seed_);
+                filename = args[3];
+            } else if (pattern == "CHANGING" && args.size() == 5) {
+                requests = cham::workload::WorkloadGenerator::changingHotSetWithWrites(
+                    parseCount(args[1], "request count"),
+                    parseCount(args[2], "hot set size"),
+                    parseCount(args[3], "phase length"), seed_);
+                filename = args[4];
+            } else {
+                throw std::invalid_argument(usage);
+            }
+
+            cham::workload::WorkloadIO::save(filename, requests);
+
+            output << "Workload generated successfully.\n";
+            output << "Pattern: " << pattern << '\n';
+            output << "Seed: " << seed_ << '\n';
+            output << "Requests written: " << requests.size() << '\n';
+            output << "File: " << filename << '\n';
             return;
         }
 
@@ -128,6 +243,19 @@ void CommandHandler::execute(const std::string& line, std::ostream& output) {
 
             auto entries = cache_->snapshot();
 
+            // For ADAPTIVE the order is the one of the policy that is really used.
+            auto shown = cache_->policy();
+            output << "Mode: " << policyName(shown);
+
+            if (auto* adaptive =
+                dynamic_cast<cham::adaptive::AdaptiveCache*>(cache_.get())) {
+                shown = adaptive->activePolicy();
+                output << " (active: " << policyName(shown) << ')';
+            }
+
+            output << '\n';
+            output << "Order: " << orderDescription(shown)
+                   << "; the last entry is evicted next\n";
             output << "Cache (" << cache_->size()
                    << "/" << cache_->capacity() << ")\n";
 
@@ -143,6 +271,9 @@ void CommandHandler::execute(const std::string& line, std::ostream& output) {
 
             const auto& stats = cache_->stats();
 
+            output << "Mode: " << policyName(cache_->policy()) << '\n';
+            output << "Capacity: " << cache_->capacity() << '\n';
+            output << "Entries: " << cache_->size() << '\n';
             output << "Hits: " << stats.hits << '\n';
             output << "Misses: " << stats.misses << '\n';
             output << "Evictions: " << stats.evictions << '\n';
@@ -158,9 +289,7 @@ void CommandHandler::execute(const std::string& line, std::ostream& output) {
             if (auto* adaptive =
                 dynamic_cast<cham::adaptive::AdaptiveCache*>(cache_.get())) {
                 output << "Active policy: "
-                       << (adaptive->activePolicy() ==
-                           cham::core::PolicyType::FIFO ? "FIFO" : "LRU")
-                       << '\n';
+                       << policyName(adaptive->activePolicy()) << '\n';
 
                 output << "Switches: " << adaptive->switches() << '\n';
                 output << "Evaluations: " << adaptive->evaluations() << '\n';
@@ -183,6 +312,7 @@ void CommandHandler::execute(const std::string& line, std::ostream& output) {
                 cham::core::PolicyType::LFU
             };
 
+            // The main cache is never touched: every policy runs on its own new cache.
             for (auto policy : policies) {
                 auto testCache =
                     cham::core::CacheFactory::create(
@@ -201,6 +331,20 @@ void CommandHandler::execute(const std::string& line, std::ostream& output) {
                 );
             }
 
+            // The adaptive cache is compared too, with its default W and E, and
+            // its number of policy changes is shown.
+            {
+                cham::adaptive::AdaptiveCache adaptive(cache_->capacity());
+
+                cham::workload::Replayer::run(adaptive, requests);
+
+                report.addResult(
+                    cham::core::PolicyType::ADAPTIVE,
+                    adaptive.stats(),
+                    adaptive.switches()
+                );
+            }
+
             output << "Comparison completed successfully.\n";
             output << report.toString();
 
@@ -216,13 +360,37 @@ void CommandHandler::execute(const std::string& line, std::ostream& output) {
 
             auto requests = cham::workload::WorkloadIO::load(args[0]);
 
+            // Statistics are cumulative for the whole cache, so the numbers of this
+            // replay are the difference between the statistics before and after it.
+            const cham::core::CacheStats before = cache_->stats();
+
             cham::workload::Replayer::run(*cache_, requests);
+
+            const cham::core::CacheStats after = cache_->stats();
+
+            cham::core::CacheStats run;
+            run.hits = after.hits - before.hits;
+            run.misses = after.misses - before.misses;
+            run.evictions = after.evictions - before.evictions;
 
             output << "Replay completed successfully.\n";
             output << "Requests processed: " << requests.size() << '\n';
-            output << "Hits: " << cache_->stats().hits << '\n';
-            output << "Misses: " << cache_->stats().misses << '\n';
-            output << "Evictions: " << cache_->stats().evictions << '\n';
+            output << "Hits: " << run.hits << '\n';
+            output << "Misses: " << run.misses << '\n';
+            output << "Evictions: " << run.evictions << '\n';
+
+            output << "Hit rate: ";
+
+            if (run.hitRate())
+                output << std::fixed << std::setprecision(2)
+                       << (*run.hitRate() * 100.0) << "%\n";
+            else
+                output << "N/A\n";
+
+            // Only the numbers above belong to this replay; STATS shows the totals.
+            output << "Cache totals so far (all operations): hits "
+                   << after.hits << ", misses " << after.misses
+                   << ", evictions " << after.evictions << '\n';
 
             return;
         }
@@ -239,28 +407,19 @@ void CommandHandler::execute(const std::string& line, std::ostream& output) {
                 return;
             }
 
+            // Both directions keep the entries, their order and the statistics
+            // (decisions.md, items 5 and 23). The new cache is built first, so
+            // if it throws, the current cache is unchanged.
             if (target == cham::core::PolicyType::ADAPTIVE) {
-                auto entries = cache_->snapshot();
                 auto newCache =
                     std::make_unique<cham::adaptive::AdaptiveCache>(
                         cache_->capacity()
                     );
 
-                for (const auto& entry : entries)
-                    newCache->put(entry.key, entry.value);
-
+                newCache->adoptState(*cache_);
                 cache_ = std::move(newCache);
-            }
-            else if (cache_->policy() ==
-                     cham::core::PolicyType::ADAPTIVE) {
-                cache_ = cham::core::CacheFactory::convert(
-                    *cache_, target
-                );
-            }
-            else {
-                cache_ = cham::core::CacheFactory::convert(
-                    *cache_, target
-                );
+            } else {
+                cache_ = cham::core::CacheFactory::convert(*cache_, target);
             }
 
             output << "Policy changed successfully.\n";
@@ -268,21 +427,6 @@ void CommandHandler::execute(const std::string& line, std::ostream& output) {
         }
 
 
-
-        if (command.name == "SEED") {
-            if (args.size() != 1)
-                throw std::invalid_argument("Usage: SEED <number>");
-
-            std::size_t used = 0;
-            unsigned long long value = std::stoull(args[0], &used);
-
-            if (used != args[0].size())
-                throw std::invalid_argument("Invalid seed");
-
-            seed_ = static_cast<std::uint64_t>(value);
-            output << "Seed set to " << seed_ << '\n';
-            return;
-        }
 
         throw std::invalid_argument("Unknown command: " + command.name);
 

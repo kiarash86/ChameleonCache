@@ -121,5 +121,59 @@ int main() {
         std::invalid_argument
     );
 
+    // HOT SET, SCAN, HOT SET: three parts, scan keys are used once.
+    {
+        const auto v = WorkloadGenerator::hotSetScanHotSet(300, 4, 42);
+        const auto again = WorkloadGenerator::hotSetScanHotSet(300, 4, 42);
+        const auto other = WorkloadGenerator::hotSetScanHotSet(300, 4, 43);
+
+        CHECK(v.size() == 300);
+
+        bool same = true;
+        bool different = false;
+        for (std::size_t i = 0; i < v.size(); ++i) {
+            if (v[i].key != again[i].key || v[i].op != again[i].op) same = false;
+            if (v[i].key != other[i].key) different = true;
+            CHECK(v[i].op == Request::Op::GET);
+        }
+        CHECK(same);
+        CHECK(different);
+
+        for (std::size_t i = 0; i < 300; ++i) {
+            const bool scanKey = v[i].key.rfind("scan_", 0) == 0;
+            const bool hotKey = v[i].key.rfind("hot_", 0) == 0;
+            if (i >= 100 && i < 200) {
+                CHECK(scanKey);
+                CHECK(v[i].key == "scan_" + std::to_string(i - 100));
+            } else {
+                CHECK(hotKey);
+            }
+        }
+
+        // A length that 3 does not divide: the last part takes the rest.
+        const auto uneven = WorkloadGenerator::hotSetScanHotSet(10, 2, 1);
+        CHECK(uneven.size() == 10);
+        CHECK(uneven[2].key.rfind("hot_", 0) == 0);
+        CHECK(uneven[3].key == "scan_0");
+        CHECK(uneven[5].key == "scan_2");
+        CHECK(uneven[6].key.rfind("hot_", 0) == 0);
+
+        // With writes
+        const auto w = WorkloadGenerator::hotSetScanHotSetWithWrites(300, 4, 42, 30);
+        bool anyPut = false;
+        for (const auto& r : w) if (r.op == Request::Op::PUT) anyPut = true;
+        CHECK(w.size() == 300);
+        CHECK(anyPut);
+
+        CHECK_THROWS(
+            WorkloadGenerator::hotSetScanHotSet(10, 0, 42),
+            std::invalid_argument
+        );
+        CHECK_THROWS(
+            WorkloadGenerator::hotSetScanHotSetWithWrites(10, 4, 42, 101),
+            std::invalid_argument
+        );
+    }
+
     return 0;
 }

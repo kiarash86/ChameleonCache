@@ -33,5 +33,23 @@ int main() {
 
     CHECK(report.toString().find("N/A") != std::string::npos);
 
+    // Switches: a number for ADAPTIVE, "-" for the fixed policies.
+    {
+        cham::report::ComparisonReport adaptiveReport;
+        cham::core::CacheStats stats;
+        stats.hits = 3;
+        stats.misses = 1;
+
+        adaptiveReport.addResult(cham::core::PolicyType::FIFO, stats);
+        adaptiveReport.addResult(cham::core::PolicyType::ADAPTIVE, stats, 7);
+
+        CHECK(!adaptiveReport.results()[0].switches.has_value());
+        CHECK(adaptiveReport.results()[1].switches == 7);
+
+        const std::string table = adaptiveReport.toString();
+        CHECK(table.find("Switches") != std::string::npos);
+        CHECK(table.find("ADAPTIVE") != std::string::npos);
+    }
+
     return 0;
 }

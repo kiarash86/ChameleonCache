@@ -62,6 +62,13 @@ class AdaptiveCache : public cham::core::ICache
         void setPolicy(cham::core::PolicyType policy);           // by hand, not counted
         void setSwitchCallback(SwitchCallback callback);
 
+        // Takes over the entries (same order), capacity and statistics of another
+        // cache, e.g. when the user changes MODE to ADAPTIVE. A FIFO or LRU source keeps
+        // its policy as the active one; any other source starts with the configured
+        // first policy. The window and the W/E counters start again from zero.
+        // All-or-nothing: if it throws, nothing has changed.
+        void adoptState(const cham::core::ICache &source);
+
         std::uint64_t gets() const;
         std::uint64_t evaluations() const;
         std::uint64_t switches() const;                          // changes made by evaluation

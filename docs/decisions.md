@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Status on 2026-12-18: items 1-22 and 24-32 are decided. Item 23 is kept as is and
+Status on 2026-12-18: items 1-22 and 24-38 are decided. Item 23 is kept as is and
 still to be checked.
 The team should still read the list once together (see the end of the file).
 
@@ -77,6 +77,24 @@ The team should still read the list once together (see the end of the file).
     evaluation, that evaluation is skipped as a whole (nothing changes, it is not counted in
     `evaluations()`), the GET still succeeds, and the next evaluation happens after E more GETs.
     Checked by fault injection in tests/adaptive/test_adaptive_alloc.cpp.
+
+33. `DISPLAY` prints the mode and the order (items 1, 13: first line is newest/most useful, last line is the
+    next eviction victim). For ADAPTIVE it also shows the active policy and uses its order.
+34. `SEED` needs no cache. `GENERATE HOTSET|SCAN|CHANGING ... <file>` builds a workload with the stored
+    seed (the generators with 20% writes), saves it with `WorkloadIO::save` and `REPLAY` runs it again.
+35. `MODE ADAPTIVE` uses `AdaptiveCache::adoptState`, which converts the current cache (entries, order,
+    statistics are kept; a FIFO or LRU cache keeps its policy, an LFU cache starts with FIFO). The window
+    and the W/E counters start from zero. This follows items 5 and 23; replaying the entries with `put`
+    reversed the order and lost the statistics.
+36. `COMPARE` runs FIFO, LRU, LFU and ADAPTIVE on new caches with the capacity of the current cache
+    (the adaptive one with the default W=100 and E=25). The table has a Switches column: the number of
+    policy changes decided by evaluation for ADAPTIVE, and "-" for the fixed policies. The main cache
+    and its statistics are not changed.
+37. `REPLAY` prints the statistics of that run only (statistics after minus before), with the hit rate
+    of the run, and one extra line with the totals of the cache. `STATS` keeps showing the totals.
+38. The Sequential Scan workload follows the project text: Hot Set, then Scan (every key once), then Hot Set
+    again, in three equal parts (`WorkloadGenerator::hotSetScanHotSet`). `GENERATE SCAN <requests>
+    <hot-set-size> <file>` produces it. The older `sequentialScan` (a ring of keys) stays for the tests.
 
 Open point (found while measuring item 23): every evaluation builds two shadow caches, and every
 cache reserves its hash index for min(capacity, 2^20) entries when it is built. So one evaluation
