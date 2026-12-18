@@ -1,82 +1,70 @@
 #include "helpers/check.hpp"
-#include "cham/cli/command_handler.hpp"
+#include "helpers/cli.hpp"
 
-#include <sstream>
-#include <string>
+using cham::test::run;
 
+// The basic commands with their exact output (the format follows the project text,
+// decisions.md item 28).
 int main() {
     cham::cli::CommandHandler handler;
-    std::ostringstream output;
 
-    handler.execute("CREATE 2 FIFO", output);
-    CHECK(output.str().find("successfully") != std::string::npos);
+    CHECK_EQ(run(handler, "CREATE 2 FIFO"), "Cache created successfully.\n");
+    CHECK_EQ(run(handler, "PUT apple red"), "OK\n");
+    CHECK_EQ(run(handler, "GET apple"), "HIT: red\n");
+    CHECK_EQ(run(handler, "GET orange"), "MISS: key not found\n");
 
-    output.str("");
-    output.clear();
+    CHECK_EQ(run(handler, "STATS"),
+             "Mode: FIFO\n"
+             "Capacity: 2\n"
+             "Entries: 1\n"
+             "Hits: 1\n"
+             "Misses: 1\n"
+             "Evictions: 0\n"
+             "Hit rate: 50.00%\n");
 
-    handler.execute("PUT apple red", output);
-    CHECK(output.str() == "OK\n");
+    CHECK_EQ(run(handler, "REMOVE apple"), "OK  (removed)\n");
+    CHECK_EQ(run(handler, "REMOVE apple"), "NOT PRESENT (no change)\n");
 
-    output.str("");
-    output.clear();
+    // REMOVE is not an eviction (decisions.md item 3).
+    CHECK_EQ(run(handler, "STATS"),
+             "Mode: FIFO\n"
+             "Capacity: 2\n"
+             "Entries: 0\n"
+             "Hits: 1\n"
+             "Misses: 1\n"
+             "Evictions: 0\n"
+             "Hit rate: 50.00%\n");
 
-    handler.execute("GET apple", output);
-    CHECK(output.str() == "HIT: red\n");
+    CHECK_EQ(run(handler, "CLEAR"), "Cache cleared. Statistics were reset.\n");
+    CHECK_EQ(run(handler, "STATS"),
+             "Mode: FIFO\n"
+             "Capacity: 2\n"
+             "Entries: 0\n"
+             "Hits: 0\n"
+             "Misses: 0\n"
+             "Evictions: 0\n"
+             "Hit rate: N/A\n");
 
-    output.str("");
-    output.clear();
+    // An eviction is reported after OK.
+    CHECK_EQ(run(handler, "CREATE 2 LRU"), "Cache created successfully.\n");
+    CHECK_EQ(run(handler, "PUT A 1"), "OK\n");
+    CHECK_EQ(run(handler, "PUT B 2"), "OK\n");
+    CHECK_EQ(run(handler, "GET A"), "HIT: 1\n");
+    CHECK_EQ(run(handler, "PUT C 3"), "OK  (evicted B)\n");
 
-    handler.execute("GET orange", output);
-    CHECK(output.str() == "MISS: key not found\n");
+    // Wrong number of arguments: the message shows the usage.
+    CHECK_EQ(run(handler, "GET"), "Error: Usage: GET <key>\n");
+    CHECK_EQ(run(handler, "GET a b"), "Error: Usage: GET <key>\n");
+    CHECK_EQ(run(handler, "REMOVE"), "Error: Usage: REMOVE <key>\n");
+    CHECK_EQ(run(handler, "CLEAR now"), "Error: Usage: CLEAR\n");
+    CHECK_EQ(run(handler, "STATS now"), "Error: Usage: STATS\n");
+    CHECK_EQ(run(handler, "DISPLAY now"), "Error: Usage: DISPLAY\n");
 
-    output.str("");
-    output.clear();
+    // An empty line does nothing.
+    CHECK_EQ(run(handler, ""), "");
+    CHECK_EQ(run(handler, "   "), "");
 
-    handler.execute("STATS", output);
-    CHECK(output.str().find("Hits: 1") != std::string::npos);
-    CHECK(output.str().find("Misses: 1") != std::string::npos);
-
-    output.str("");
-    output.clear();
-
-    handler.execute("REMOVE apple", output);
-    CHECK(output.str() == "OK  (removed)\n");
-
-    output.str("");
-    output.clear();
-
-    handler.execute("REMOVE apple", output);
-    CHECK(output.str() == "NOT PRESENT (no change)\n");
-
-    output.str("");
-    output.clear();
-
-    handler.execute("CLEAR", output);
-    CHECK(output.str().find("cleared") != std::string::npos);
-
-    output.str("");
-    output.clear();
-
-    // The output format of the project text: an eviction is reported after OK.
-    handler.execute("CREATE 2 LRU", output);
-    output.str("");
-    output.clear();
-    handler.execute("PUT A 1", output);
-    handler.execute("PUT B 2", output);
-    output.str("");
-    output.clear();
-    handler.execute("GET A", output);
-    CHECK(output.str() == "HIT: 1\n");
-    output.str("");
-    output.clear();
-    handler.execute("PUT C 3", output);
-    CHECK(output.str() == "OK  (evicted B)\n");
-
-    output.str("");
-    output.clear();
-
-    handler.execute("EXIT", output);
-    CHECK(output.str().find("Goodbye!") != std::string::npos);
+    CHECK_EQ(run(handler, "EXIT"), "Goodbye!\n");
 
     return 0;
 }

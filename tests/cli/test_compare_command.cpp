@@ -1,4 +1,5 @@
 #include "helpers/check.hpp"
+#include "helpers/cli.hpp"
 #include "cham/adaptive/adaptive_cache.hpp"
 #include "cham/cli/command_handler.hpp"
 #include "cham/workload/replayer.hpp"
@@ -10,6 +11,10 @@
 #include <sstream>
 #include <string>
 #include <vector>
+
+using cham::test::has;
+using cham::test::rowOf;
+using cham::test::run;
 
 int main() {
     // Same requests as workloads/sample.txt. The test writes its own file so it does not
@@ -31,35 +36,35 @@ int main() {
     }
 
     cham::cli::CommandHandler handler;
-    std::ostringstream output;
+    run(handler, "CREATE 2 FIFO");
 
-    handler.execute("CREATE 2 FIFO", output);
+    const std::string result = run(handler, "COMPARE " + filename);
 
-    output.str("");
-    output.clear();
+    CHECK(has(result, "Comparison completed successfully.\n"));
 
-    handler.execute("COMPARE " + filename, output);
+    // One row per policy: hits, misses, evictions, switches and hit rate. The ADAPTIVE
+    // cache has seen fewer than W GETs, so it never evaluated and behaves like FIFO.
+    using Row = std::vector<std::string>;
+    CHECK(rowOf(result, "FIFO") == (Row{"FIFO", "2", "2", "1", "-", "50.00%"}));
+    CHECK(rowOf(result, "LRU") == (Row{"LRU", "1", "3", "1", "-", "25.00%"}));
+    CHECK(rowOf(result, "LFU") == (Row{"LFU", "1", "3", "1", "-", "25.00%"}));
+    CHECK(rowOf(result, "ADAPTIVE") == (Row{"ADAPTIVE", "2", "2", "1", "0", "50.00%"}));
 
-    std::string result = output.str();
+    // COMPARE must not change the cache or its statistics.
+    CHECK_EQ(run(handler, "STATS"),
+             "Mode: FIFO\n"
+             "Capacity: 2\n"
+             "Entries: 0\n"
+             "Hits: 0\n"
+             "Misses: 0\n"
+             "Evictions: 0\n"
+             "Hit rate: N/A\n");
 
-    CHECK(result.find("Comparison completed successfully") != std::string::npos);
-    CHECK(result.find("FIFO") != std::string::npos);
-    CHECK(result.find("LRU") != std::string::npos);
-    CHECK(result.find("LFU") != std::string::npos);
-    CHECK(result.find("50.00%") != std::string::npos);
-    CHECK(result.find("25.00%") != std::string::npos);
-
-    output.str("");
-    output.clear();
-
-    handler.execute("STATS", output);
-
-    // COMPARE must not change the statistics of the main cache.
-    CHECK(output.str().find("Hits: 0") != std::string::npos);
-    CHECK(output.str().find("Misses: 0") != std::string::npos);
-
-    CHECK(result.find("ADAPTIVE") != std::string::npos);
-    CHECK(result.find("Switches") != std::string::npos);
+    // Errors: no cache, a missing file and wrong usage.
+    cham::cli::CommandHandler empty;
+    CHECK_EQ(run(empty, "COMPARE " + filename), "Error: Create a cache first.\n");
+    CHECK(has(run(handler, "COMPARE no_such_file.txt"), "Error: "));
+    CHECK_EQ(run(handler, "COMPARE"), "Error: Usage: COMPARE <filename>\n");
 
     std::remove(filename.c_str());
 

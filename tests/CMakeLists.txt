@@ -67,3 +67,22 @@ target_link_libraries(cham_display_seed_tests PRIVATE cham_cli)
 
 cham_add_test(cham_mode_adaptive_tests cli/test_mode_adaptive.cpp)
 target_link_libraries(cham_mode_adaptive_tests PRIVATE cham_cli)
+
+cham_add_test(cham_input_errors_tests cli/test_input_errors.cpp)
+target_link_libraries(cham_input_errors_tests PRIVATE cham_cli)
+
+cham_add_test(cham_lfu_cli_tests cli/test_lfu_cli.cpp)
+target_link_libraries(cham_lfu_cli_tests PRIVATE cham_cli)
+
+cham_add_test(cham_zipf_workload_tests cli/test_zipf_workload.cpp)
+target_link_libraries(cham_zipf_workload_tests PRIVATE cham_cli)
+
+# The real program in script mode (src/main.cpp): the commands of a file are run without
+# a prompt, and a missing file is an error (exit code 1).
+add_test(NAME cham_cli_script
+         COMMAND chameleon ${CMAKE_CURRENT_SOURCE_DIR}/cli/smoke_script.txt)
+set_tests_properties(cham_cli_script PROPERTIES
+    PASS_REGULAR_EXPRESSION "HIT: hello world.*Hits: 1.*Goodbye!")
+
+add_test(NAME cham_cli_missing_script COMMAND chameleon no_such_script_file.txt)
+set_tests_properties(cham_cli_missing_script PROPERTIES WILL_FAIL TRUE)
