@@ -1,6 +1,7 @@
 #include "cham/workload/workload_io.hpp"
 
 #include <fstream>
+#include <iomanip>
 #include <sstream>
 #include <stdexcept>
 
@@ -40,7 +41,9 @@ std::vector<Request> WorkloadIO::load(const std::string& filename) {
             requests.push_back({Request::Op::GET, key, ""});
         }
         else if (operation == "PUT") {
-            if (!(input >> key >> value) || (input >> extra)) {
+            // std::quoted accepts both the legacy single-token format and
+            // quoted values containing whitespace, quotes, or backslashes.
+            if (!(input >> key >> std::quoted(value)) || (input >> extra)) {
                 throw std::runtime_error(
                     "Invalid PUT at line " + std::to_string(lineNumber)
                 );
@@ -64,6 +67,10 @@ std::vector<Request> WorkloadIO::load(const std::string& filename) {
         }
     }
 
+    if (file.bad()) {
+        throw std::runtime_error("Failed to read workload file: " + filename);
+    }
+
     return requests;
 }
 
@@ -81,7 +88,8 @@ void WorkloadIO::save(const std::string& filename,
                 file << "GET " << request.key << '\n';
                 break;
             case Request::Op::PUT:
-                file << "PUT " << request.key << ' ' << request.value << '\n';
+                file << "PUT " << request.key << ' '
+                     << std::quoted(request.value) << '\n';
                 break;
             case Request::Op::REMOVE:
                 file << "REMOVE " << request.key << '\n';
