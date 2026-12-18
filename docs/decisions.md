@@ -33,6 +33,10 @@ The team should still read the list once together (see the end of the file).
     entries and ordering structures but is silent about statistics; the adaptive module
     needs fresh counters for its shadow caches. Decided 2026-12-18: the CLI's CLEAR also
     resets the statistics.
+    Reason (for the presentation): CLEAR starts a new experiment, so the hit rate of entries that no
+    longer exist must not count for the new content. It is the same in every policy and matches
+    `AdaptiveCache::clear()` (item 26), where the window is reset too. The CLI says it in its
+    message: "Cache cleared. Statistics were reset."
 18. The hash index stores each key once, as a std::string_view into the key held by the list
     node (rule: erase or re-key the index entry before the node's key changes or the node is
     destroyed). It is sized up front for min(capacity, 2^20) entries at load factor 0.5, so
@@ -41,7 +45,7 @@ The team should still read the list once together (see the end of the file).
     effect and the result may be ignored, e.g. when a shadow cache replays requests.
 20. A capacity typed by the user must go through `CacheFactory::checkedCapacity(long long)`
     before it becomes a std::size_t, so that "-1" is rejected instead of wrapping around.
-21. Adaptive module (person B): `AdaptiveCache::policy()` returns `ADAPTIVE`; the FIFO/LRU policy
+21. Adaptive module: `AdaptiveCache::policy()` returns `ADAPTIVE`; the FIFO/LRU policy
     that is really used now is `activePolicy()`.
 22. Evaluation time: the first evaluation happens exactly at GET number W, then at W+E, W+2E, ...
     (`(gets - W) % E == 0`). PUT and REMOVE are not saved in the window and do not count.
@@ -107,5 +111,17 @@ The team should still read the list once together (see the end of the file).
     Measured with W=100 (`scripts/bench_switch.cpp`, median of 7 runs): before, 0.0092 ms (capacity
     1,000), 0.2211 ms (100,000) and 2.6080 ms (1,000,000); after, 0.0084, 0.0085 and 0.0067 ms.
     The table is in docs/report/adaptive.md, section 6.
+
+40. CLI input is checked before it is used. `CREATE` needs a whole number (`abc`, `5x`, `5.5` and `+5`
+    are errors, `-3` and `0` are "capacity must be a positive integer", a number that does not fit
+    is "capacity is too large"); `SEED` needs a non-negative whole number (`-1` is an error and is
+    never turned into 2^64-1); an unknown policy is named in the message. Every message says what
+    was wrong and what is expected.
+41. Command lines may contain double quotes: `PUT D "hello   world"` keeps the spaces (`\"` and `\\`
+    work inside quotes). Without quotes, `PUT D hello world` joins the words with one space. A quote
+    that is not closed is an error, not a crash.
+42. The program (`chameleon`) has a prompt `cache> ` and a message at the end of the input
+    (Ctrl+D) in interactive mode. `chameleon <file>` runs the commands of a script file without
+    prompt, banner or end message, so its output can be compared in tests and demos.
 
 Review these decisions together in the next team meeting.

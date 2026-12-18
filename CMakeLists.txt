@@ -36,7 +36,7 @@ target_include_directories(cham_core INTERFACE
 )
 target_link_libraries(cham_core INTERFACE cham_options)
 
-# Adaptive module - Person B
+# Adaptive module
 add_library(cham_adaptive STATIC
     src/adaptive/ringbuffer.cpp
     src/adaptive/policy_evaluator.cpp
@@ -64,7 +64,7 @@ target_link_libraries(cham_cli PUBLIC cham_workload cham_adaptive cham_core cham
 
 add_executable(chameleon src/main.cpp)
 target_link_libraries(chameleon PRIVATE cham_cli)
-# Experiment of the adaptive policy (Person B): FIFO vs LRU vs Adaptive, effect of W and E
+# Experiment of the adaptive policy: FIFO vs LRU vs Adaptive, effect of W and E
 add_executable(adaptive_experiment scripts/adaptive_experiment.cpp)
 target_link_libraries(adaptive_experiment PRIVATE cham_adaptive)
 

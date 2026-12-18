@@ -28,6 +28,14 @@ Useful options: `-DCMAKE_BUILD_TYPE=Release` (the tests also pass without `asser
 
 Commands: `CREATE`, `PUT`, `GET`, `REMOVE`, `DISPLAY`, `STATS`, `MODE`, `CLEAR`, `SEED`, `GENERATE`, `REPLAY`, `COMPARE`, `EXIT`.
 
+The prompt is `cache> `; `EXIT` or Ctrl+D quits. A value with spaces can be written as `PUT D hello world` or `PUT D "hello   world"` (quotes keep the spaces). `CLEAR` removes all entries and resets the statistics.
+
+To run the commands of a script file (one command per line, no prompt):
+
+```bash
+./build/chameleon commands.txt
+```
+
 Generate a random workload with a seed, save it and replay it:
 
 ```

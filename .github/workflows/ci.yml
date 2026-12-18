@@ -16,10 +16,10 @@ jobs:
         include:
           # Debug + sanitizers: catches memory errors and undefined behaviour.
           - name: debug-sanitizers
-            cmake_args: -DCMAKE_BUILD_TYPE=Debug -DCHAM_SANITIZE=ON
+            cmake_args: -DCMAKE_BUILD_TYPE=Debug -DCHAM_SANITIZE=ON -DCHAM_WARNINGS_AS_ERRORS=ON
           # Release: assert() is compiled out, so this catches code that only works with asserts.
           - name: release
-            cmake_args: -DCMAKE_BUILD_TYPE=Release
+            cmake_args: -DCMAKE_BUILD_TYPE=Release -DCHAM_WARNINGS_AS_ERRORS=ON
     steps:
       - uses: actions/checkout@v4
       - name: Configure
