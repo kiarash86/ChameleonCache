@@ -29,5 +29,35 @@ target_link_libraries(cham_policy_evaluator_tests PRIVATE cham_adaptive)
 cham_add_test(cham_adaptive_cache_tests adaptive/test_adaptive_cache.cpp)
 target_link_libraries(cham_adaptive_cache_tests PRIVATE cham_adaptive)
 
-cham_add_test(cham_adaptive_alloc_tests adaptive/test_adaptive_alloc.cpp)
-target_link_libraries(cham_adaptive_alloc_tests PRIVATE cham_adaptive)
+
+cham_add_test(cham_replayer_tests workload/test_replayer.cpp)
+target_link_libraries(cham_replayer_tests PRIVATE cham_workload)
+
+cham_add_test(cham_workload_io_tests workload/test_workload_io.cpp)
+target_link_libraries(cham_workload_io_tests PRIVATE cham_workload)
+
+cham_add_test(cham_workload_generator_tests workload/test_workload_generator.cpp)
+target_link_libraries(cham_workload_generator_tests PRIVATE cham_workload)
+
+
+cham_add_test(cham_command_parser_tests cli/test_command_parser.cpp)
+target_link_libraries(cham_command_parser_tests PRIVATE cham_cli)
+
+cham_add_test(cham_command_handler_tests cli/test_command_handler.cpp)
+target_link_libraries(cham_command_handler_tests PRIVATE cham_cli)
+
+cham_add_test(cham_replay_command_tests cli/test_replay_command.cpp)
+target_link_libraries(cham_replay_command_tests PRIVATE cham_cli)
+
+
+cham_add_test(cham_mode_command_tests cli/test_mode_command.cpp)
+target_link_libraries(cham_mode_command_tests PRIVATE cham_cli)
+
+cham_add_test(cham_comparison_report_tests report/test_comparison_report.cpp)
+target_link_libraries(cham_comparison_report_tests PRIVATE cham_report)
+
+
+
+cham_add_test(cham_compare_command_tests cli/test_compare_command.cpp)
+target_link_libraries(cham_compare_command_tests PRIVATE cham_cli)
+

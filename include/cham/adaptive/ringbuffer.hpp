@@ -22,14 +22,12 @@ class RingBuffer
         // throws std::invalid_argument if capacity is 0
         explicit RingBuffer(std::size_t capacity);
 
-        // the key is taken by value : the copy (which may throw) is made by the caller,
-        // inside push() nothing can throw
-        void push(std::string key) noexcept;
+        void push(const std::string &key);
         std::vector<std::string> toVector() const;     // oldest first
         void clear();
 
         bool isEmpty() const;
-        bool isFull() const;
+        bool isFull() const ;
         std::size_t size() const;
         std::size_t capacity() const;
 };

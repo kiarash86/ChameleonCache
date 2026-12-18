@@ -1,9 +1,6 @@
 # Architecture Decision Records
 
-Status on 2026-12-18: items 1-22 and 24-32 are decided. Item 23 is kept as is and
-still to be checked.
-The team should still read the list once together (see the end of the file).
-
+Initial decisions (to be confirmed by all team members):
 
 1. List order: front is newest/MRU; back is the next eviction candidate.
 2. Insertion into a full cache evicts before inserting.
@@ -31,8 +28,8 @@ The team should still read the list once together (see the end of the file).
     injection in tests/core/alloc_test.cpp.
 17. `clear()` removes all entries and also resets the statistics. The spec says CLEAR clears
     entries and ordering structures but is silent about statistics; the adaptive module
-    needs fresh counters for its shadow caches. Decided 2026-12-18: the CLI's CLEAR also
-    resets the statistics.
+    needs fresh counters for its shadow caches. To confirm: if the CLI's CLEAR must keep the
+    statistics, add a separate `resetStats()` instead of changing this.
 18. The hash index stores each key once, as a std::string_view into the key held by the list
     node (rule: erase or re-key the index entry before the node's key changes or the node is
     destroyed). It is sized up front for min(capacity, 2^20) entries at load factor 0.5, so
@@ -46,13 +43,8 @@ The team should still read the list once together (see the end of the file).
 22. Evaluation time: the first evaluation happens exactly at GET number W, then at W+E, W+2E, ...
     (`(gets - W) % E == 0`). PUT and REMOVE are not saved in the window and do not count.
 23. A policy change builds a new cache with `CacheFactory::convert`, so entries, their order and
-    the statistics are kept. It costs O(n), n = number of entries. This is what the project text
-    says for a policy change (page 10: "a policy change is O(n)"). The new cache is built first,
-    so if it throws nothing has changed. Measured with `scripts/bench_switch.cpp` (full cache,
-    median of 7 runs): about 21 ms for capacity 100,000 (short keys; about 22 ms with 40-character
-    keys), and 0.12 ms for capacity 1,000; the numbers are in docs/report/adaptive.md, section 6.
-    CLOSED: the code stays as it is. An O(1) switch that only changes the hit behaviour was an
-    idea of our own design notes, not a requirement of the project text.
+    the statistics are kept. It costs O(capacity) (the project text says O(1); report this
+    difference). The new cache is built first, so if it throws nothing has changed.
 24. `AdaptiveCache` keeps its own copy of the statistics (`stats_`), refreshed after every
     operation, so a `const CacheStats&` taken by the caller stays valid after a policy change.
 25. `PolicyEvaluator::evaluate(window, capacity, current)` is a pure function: two new empty
@@ -62,25 +54,5 @@ The team should still read the list once together (see the end of the file).
     last evaluation and the statistics. The active policy is kept (a mode, not data).
 27. `setPolicy()` (manual change) is not counted in `switches()`; only changes decided by an
     evaluation are counted. `evaluations()` and `switches()` are kept for the Changing Hot Set report.
-28. CLI output format follows the project text (section 16, item 6): `HIT: v`,
-    `MISS: key not found`, `OK  (evicted X)`, `NOT PRESENT (no change)`. Hit and miss counts
-    in REPLAY come from GET only (same rule as item 7).
-29. `CREATE n` needs only the capacity; the policy defaults to FIFO. A policy can be given as an
-    optional second word (`FIFO`, `LRU`, `LFU`, `ADAPTIVE`) and changed later with `MODE`.
-30. Bonus, second category (15 points): the local web app (GUI), instead of CSV and charts.
-    The cache logic stays in C++; the web page only shows state and sends requests. The GUI needs
-    automated tests and a section in the report.
-31. Using HTML, CSS and JavaScript for the front end needs the instructor's approval.
-    Status: approved by the instructor (recorded 2026-12-18, as reported by the team).
-32. `AdaptiveCache::get()` is all-or-nothing: the copy of the key for the window and the real GET
-    come first, and storing the key in the window cannot throw. If memory runs out during an
-    evaluation, that evaluation is skipped as a whole (nothing changes, it is not counted in
-    `evaluations()`), the GET still succeeds, and the next evaluation happens after E more GETs.
-    Checked by fault injection in tests/adaptive/test_adaptive_alloc.cpp.
 
-Open point (found while measuring item 23): every evaluation builds two shadow caches, and every
-cache reserves its hash index for min(capacity, 2^20) entries when it is built. So one evaluation
-costs O(W + min(capacity, 2^20)), not O(W) as the project text says: with W=100 it takes 0.0092 ms
-for capacity 1,000, 0.22 ms for capacity 100,000 and 2.6 ms for capacity 1,000,000 (report,
-section 6). Nothing is changed yet. The team decides if the shadows should reserve less.
-Review these decisions together in the next team meeting.
+Review and approve these decisions during the team's interface-design session.

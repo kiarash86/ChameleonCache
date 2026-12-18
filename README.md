@@ -1,40 +1,41 @@
 # ChameleonCache
 
-A C++17 cache engine implementing FIFO, LRU, LFU and an adaptive replacement policy.
+A C++17 cache engine implementing FIFO, LRU, LFU, and Adaptive replacement policies.
 
-## Project status
+## Project Status
 
-- **core** (list, FIFO, LRU, LFU, policy conversion): implemented and tested.
-- **adaptive** (ring buffer, policy evaluator, adaptive cache, W/E experiment): implemented and tested.
-- **workload**, **cli**: in progress (open pull request).
-- **web app** (bonus, local GUI): not started.
+The main project components have been implemented:
 
-## Build and test
+- **Core:** Custom data structures, FIFO, LRU, LFU, and policy conversion.
+- **Adaptive:** Adaptive replacement using a sliding GET window and independent shadow caches.
+- **Workloads:** Repeated Hot Set, Sequential Scan, and Changing Hot Set generators.
+- **CLI:** Cache management, workload replay, policy comparison, and experiment commands.
+- **Reports:** Performance measurements, adaptive experiments, CSV results, and SVG charts.
 
-```bash
-cmake -S . -B build -DCHAM_SANITIZE=ON
-cmake --build build
-ctest --test-dir build --output-on-failure
-```
+## Build and Test
 
-Useful options: `-DCMAKE_BUILD_TYPE=Release` (the tests also pass without `assert`),
-`-DCHAM_WARNINGS_AS_ERRORS=ON`.
+    cmake -S . -B build -DCHAM_SANITIZE=ON -DCHAM_BUILD_TESTS=ON
+    cmake --build build -j
+    ctest --test-dir build --output-on-failure
 
-## Adaptive experiment
+## Run
 
-```bash
-cmake --build build --target adaptive_experiment && ./build/adaptive_experiment
-```
+    ./build/chameleon
 
-## Core benchmark
+Available commands:
 
-```bash
-g++ -std=c++17 -O2 -Iinclude scripts/bench_core.cpp -o bench_core && ./bench_core
-```
+`CREATE`, `PUT`, `GET`, `REMOVE`, `DISPLAY`, `STATS`, `MODE`, `CLEAR`, `SEED`, `REPLAY`, `COMPARE`, `EXIT`.
+
+## Run Experiments
+
+    ./scripts/run_experiments.sh
 
 ## Documentation
 
-- `docs/architecture.md`: layers and the core design.
-- `docs/decisions.md`: design decisions of the team.
-- `docs/core-audit.md`: findings and evidence from the core audit.
-- `docs/report/`: report sections.
+- `docs/architecture.md`: Project architecture.
+- `docs/decisions.md`: Design decisions.
+- `docs/core-audit.md`: Core audit findings.
+- `docs/report/core.md`: Core report.
+- `docs/report/adaptive.md`: Adaptive report.
+- `docs/report/charts/`: Generated SVG charts.
+- `results/`: Experimental results and CSV data.

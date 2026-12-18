@@ -1,0 +1,8 @@
+PUT apple red
+PUT banana yellow
+GET apple
+GET orange
+PUT orange orange
+GET banana
+REMOVE apple
+GET apple

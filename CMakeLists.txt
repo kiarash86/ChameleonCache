@@ -44,11 +44,28 @@ add_library(cham_adaptive STATIC
 )
 target_link_libraries(cham_adaptive PUBLIC cham_core)
 
-add_library(cham_workload INTERFACE)
-target_link_libraries(cham_workload INTERFACE cham_core cham_adaptive)
 
-add_library(cham_cli INTERFACE)
-target_link_libraries(cham_cli INTERFACE cham_workload cham_adaptive cham_core)
+
+
+add_library(cham_workload STATIC
+    src/workload/workload_io.cpp
+    src/workload/replayer.cpp
+    src/workload/workload_generator.cpp
+)
+target_link_libraries(cham_workload PUBLIC cham_core cham_adaptive)
+
+
+add_library(cham_report STATIC
+    src/report/comparison_report.cpp
+)
+
+target_link_libraries(cham_report PUBLIC cham_core)
+
+add_library(cham_cli STATIC
+    src/cli/command_parser.cpp
+    src/cli/command_handler.cpp
+)
+target_link_libraries(cham_cli PUBLIC cham_workload cham_adaptive cham_core cham_report)
 
 add_executable(chameleon src/main.cpp)
 target_link_libraries(chameleon PRIVATE cham_cli)
@@ -56,7 +73,13 @@ target_link_libraries(chameleon PRIVATE cham_cli)
 add_executable(adaptive_experiment scripts/adaptive_experiment.cpp)
 target_link_libraries(adaptive_experiment PRIVATE cham_adaptive)
 
+
+add_executable(plot_results scripts/plot_results.cpp)
+target_link_libraries(plot_results PRIVATE cham_options)
+
+
 if(CHAM_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
 endif()
+
