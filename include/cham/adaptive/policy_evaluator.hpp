@@ -29,7 +29,9 @@ class PolicyEvaluator
 {
     public:
         // window  : saved GET keys, oldest first
-        // capacity: capacity of the real cache (shadows have the same)
+        // capacity: capacity of the real cache. The shadows act as if they had the same
+        //capacity, but are built with min(capacity, window size) entries because they
+        //cannot see more different keys than that (the result is the same)
         // current : policy of the real cache (FIFO or LRU),
         //it stays the winner when the hits are equal
         [[nodiscard]] static EvaluationResult evaluate(const std::vector<std::string> &window,std::size_t capacity,cham::core::PolicyType current);

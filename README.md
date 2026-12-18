@@ -6,7 +6,7 @@ A C++17 cache engine implementing FIFO, LRU, LFU and an adaptive replacement pol
 
 - **core** (list, FIFO, LRU, LFU, policy conversion): implemented and tested.
 - **adaptive** (ring buffer, policy evaluator, adaptive cache, W/E experiment): implemented and tested.
-- **workload** (generators, file I/O, replay), **cli**, **report** (COMPARE table, CSV, SVG charts): merged, being reviewed against the project text.
+- **workload** (generators, file I/O, replay), **cli**, **report** (COMPARE table, CSV, SVG charts): implemented and tested.
 - **bonus**: CSV result file and charts (instead of the web app).
 
 ## Build and test

@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Status on 2026-12-18: items 1-22 and 24-38 are decided. Item 23 is kept as is and
+Status on 2026-12-18: items 1-22 and 24-39 are decided. Item 23 is kept as is and
 still to be checked.
 The team should still read the list once together (see the end of the file).
 
@@ -62,9 +62,11 @@ The team should still read the list once together (see the end of the file).
     last evaluation and the statistics. The active policy is kept (a mode, not data).
 27. `setPolicy()` (manual change) is not counted in `switches()`; only changes decided by an
     evaluation are counted. `evaluations()` and `switches()` are kept for the Changing Hot Set report.
-28. CLI output format follows the project text (section 16, item 6): `HIT: v`,
-    `MISS: key not found`, `OK  (evicted X)`, `NOT PRESENT (no change)`. Hit and miss counts
-    in REPLAY come from GET only (same rule as item 7).
+28. CLI output format follows the example output in the user-interface part of the project text
+    (the text says the design of commands and output is ours, and the example is only for
+    understanding, so we copied its wording): `HIT: v`, `MISS: key not found`, `OK` or
+    `OK  (evicted X)` for PUT, `OK  (removed)` or `NOT PRESENT (no change)` for REMOVE. Hit and miss
+    counts in REPLAY come from GET only (same rule as item 7).
 29. `CREATE n` needs only the capacity; the policy defaults to FIFO. A policy can be given as an
     optional second word (`FIFO`, `LRU`, `LFU`, `ADAPTIVE`) and changed later with `MODE`.
 30. Bonus, second category (15 points): the local web app (GUI), instead of CSV and charts.
@@ -96,9 +98,14 @@ The team should still read the list once together (see the end of the file).
     again, in three equal parts (`WorkloadGenerator::hotSetScanHotSet`). `GENERATE SCAN <requests>
     <hot-set-size> <file>` produces it. The older `sequentialScan` (a ring of keys) stays for the tests.
 
-Open point (found while measuring item 23): every evaluation builds two shadow caches, and every
-cache reserves its hash index for min(capacity, 2^20) entries when it is built. So one evaluation
-costs O(W + min(capacity, 2^20)), not O(W) as the project text says: with W=100 it takes 0.0092 ms
-for capacity 1,000, 0.22 ms for capacity 100,000 and 2.6 ms for capacity 1,000,000 (report,
-section 6). Nothing is changed yet. The team decides if the shadows should reserve less.
+39. The shadow caches of an evaluation are built with `min(capacity, window size)` entries (at least 1).
+    The window holds W GETs, so a shadow never sees more than W different keys, and a shadow of that
+    size never evicts earlier than one with the full capacity: hits, misses and evictions are exactly
+    the same (checked against full-capacity shadows in tests/adaptive/test_policy_evaluator.cpp).
+    This closes the open point of item 23: one evaluation costs O(W) again, because the hash index of
+    a shadow is no longer reserved for `min(capacity, 2^20)` entries. The real cache is not changed.
+    Measured with W=100 (`scripts/bench_switch.cpp`, median of 7 runs): before, 0.0092 ms (capacity
+    1,000), 0.2211 ms (100,000) and 2.6080 ms (1,000,000); after, 0.0084, 0.0085 and 0.0067 ms.
+    The table is in docs/report/adaptive.md, section 6.
+
 Review these decisions together in the next team meeting.

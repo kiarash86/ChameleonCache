@@ -95,7 +95,7 @@ int main() {
         CHECK(at(display, "c : 3") < at(display, "b : 2"));
         CHECK(at(display, "b : 2") < at(display, "a : 1"));
         CHECK(has(run(handler, "STATS"), "Hits: 1"));
-        CHECK(has(run(handler, "GET zzz"), "NOT FOUND"));
+        CHECK(has(run(handler, "GET zzz"), "MISS: key not found"));
         CHECK(has(run(handler, "STATS"), "Misses: 1"));
     }
 

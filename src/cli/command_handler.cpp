@@ -200,7 +200,7 @@ void CommandHandler::execute(const std::string& line, std::ostream& output) {
             output << "OK";
 
             if (result.evictedKey)
-                output << " | Evicted: " << *result.evictedKey;
+                output << "  (evicted " << *result.evictedKey << ')';
 
             output << '\n';
             return;
@@ -213,9 +213,9 @@ void CommandHandler::execute(const std::string& line, std::ostream& output) {
             auto value = cache_->get(args[0]);
 
             if (value)
-                output << *value << '\n';
+                output << "HIT: " << *value << '\n';
             else
-                output << "NOT FOUND\n";
+                output << "MISS: key not found\n";
 
             return;
         }
@@ -224,7 +224,8 @@ void CommandHandler::execute(const std::string& line, std::ostream& output) {
             if (args.size() != 1)
                 throw std::invalid_argument("Usage: REMOVE <key>");
 
-            output << (cache_->remove(args[0]) ? "Removed\n" : "Not found\n");
+            output << (cache_->remove(args[0]) ? "OK  (removed)\n"
+                                               : "NOT PRESENT (no change)\n");
             return;
         }
 
