@@ -40,3 +40,6 @@ target_link_libraries(cham_workload_io_tests PRIVATE cham_workload)
 
 cham_add_test(cham_workload_generator_tests workload/test_workload_generator.cpp)
 target_link_libraries(cham_workload_generator_tests PRIVATE cham_workload)
+
+cham_add_test(cham_comparison_report_tests report/test_comparison_report.cpp)
+target_link_libraries(cham_comparison_report_tests PRIVATE cham_report)
