@@ -1,6 +1,7 @@
 // tests of PolicyEvaluator (two shadow caches, pure function)
 #include "helpers/check.hpp"
 #include "cham/adaptive/policy_evaluator.hpp"
+#include "cham/core/cache_factory.hpp"
 
 #include <stdexcept>
 #include <string>
@@ -106,6 +107,62 @@ int main()
         CHECK_THROWS((void)PolicyEvaluator::evaluate(w,0,PolicyType::FIFO),invalid_argument);
         CHECK_THROWS((void)PolicyEvaluator::evaluate(w,2,PolicyType::ADAPTIVE),invalid_argument);
         CHECK_THROWS((void)PolicyEvaluator::evaluate(w,2,PolicyType::LFU),invalid_argument);
+    }
+
+    //////////////////////////////////////////////////////
+    // Smaller shadows must not change the result. Reference : two shadows with the full
+    // capacity, built by the factory, same cache-aside replay.
+    {
+        const size_t capacities[]={1,2,3,7,40,100,150,5000};
+        unsigned long long state=12345;     // simple generator, the test does not need <random>
+
+        for(size_t windowSize : {size_t(1),size_t(5),size_t(30),size_t(100)})
+        {
+            vector<string> w;
+
+            for(size_t i=0;i<windowSize;i++)
+            {
+                state=state*6364136223846793005ULL+1442695040888963407ULL;
+                w.push_back("k"+to_string((state>>33)%60));
+            }
+
+            for(size_t capacity : capacities)
+            {
+                auto fifo=cham::core::CacheFactory::create(PolicyType::FIFO,capacity);
+                auto lru=cham::core::CacheFactory::create(PolicyType::LRU,capacity);
+
+                for(const string &key : w)
+                {
+                    if(!fifo->get(key).has_value()) fifo->put(key,"1");
+                    if(!lru->get(key).has_value()) lru->put(key,"1");
+                }
+
+                EvaluationResult r=PolicyEvaluator::evaluate(w,capacity,PolicyType::FIFO);
+
+                CHECK(r.fifo.hits==fifo->stats().hits);
+                CHECK(r.fifo.misses==fifo->stats().misses);
+                CHECK(r.fifo.evictions==fifo->stats().evictions);
+                CHECK(r.lru.hits==lru->stats().hits);
+                CHECK(r.lru.misses==lru->stats().misses);
+                CHECK(r.lru.evictions==lru->stats().evictions);
+            }
+        }
+    }
+
+    //////////////////////////////////////////////////////
+    // A huge capacity works and an empty window is fine (a shadow cannot have capacity 0)
+    {
+        vector<string> w={"A","B","A"};
+        EvaluationResult r=PolicyEvaluator::evaluate(w,size_t(1)<<40,PolicyType::LRU);
+
+        CHECK(r.fifo.hits==1);
+        CHECK(r.lru.hits==1);
+        CHECK(r.winner==PolicyType::LRU);
+
+        EvaluationResult empty=PolicyEvaluator::evaluate({},10,PolicyType::FIFO);
+
+        CHECK(empty.fifo.hits==0);
+        CHECK(empty.winner==PolicyType::FIFO);
     }
 
     return 0;
