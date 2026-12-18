@@ -30,6 +30,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace std;
@@ -667,12 +668,12 @@ void MainWindow::onMode()
             unique_ptr<AdaptiveCache> adaptive=make_unique<AdaptiveCache>(cache_->capacity(),selectedConfig());
 
             adaptive->adoptState(*cache_);
-            fresh=move(adaptive);
+            fresh=std::move(adaptive);
         }
         else
             fresh=CacheFactory::convert(*cache_,target);
 
-        cache_=move(fresh);
+        cache_=std::move(fresh);
     }
     catch(const exception &e)
     {

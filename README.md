@@ -7,7 +7,7 @@ A C++17 cache engine implementing FIFO, LRU, LFU and an adaptive replacement pol
 - **core** (list, FIFO, LRU, LFU, policy conversion): implemented and tested.
 - **adaptive** (ring buffer, policy evaluator, adaptive cache, W/E experiment): implemented and tested.
 - **workload** (generators, file I/O, replay), **cli**, **report** (COMPARE table, CSV, SVG charts): implemented and tested.
-- **bonus**: LFU cache policy and experiment CSV/SVG charts are implemented. The optional web GUI is not implemented; see `docs/report/cli-workloads.md`.
+- **bonus**: LFU cache policy and experiment CSV/SVG charts are implemented. The optional Qt GUI is implemented (`cham_gui`, built only with `-DCHAM_BUILD_GUI=ON`).
 
 ## Build and test
 
@@ -18,7 +18,15 @@ ctest --test-dir build --output-on-failure
 ```
 
 Useful options: `-DCMAKE_BUILD_TYPE=Release` (the tests also pass without `assert`),
-`-DCHAM_WARNINGS_AS_ERRORS=ON`.
+`-DCHAM_WARNINGS_AS_ERRORS=ON`, `-DCHAM_BUILD_GUI=ON` (needs Qt5 or Qt6 Widgets; off by default).
+
+## Run the GUI
+
+```bash
+cmake -S . -B build -DCHAM_BUILD_GUI=ON
+cmake --build build --target cham_gui
+./build/cham_gui
+```
 
 ## Run the CLI
 

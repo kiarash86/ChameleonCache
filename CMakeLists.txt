@@ -8,9 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 option(CHAM_SANITIZE "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(CHAM_BUILD_TESTS "Build automated tests" ON)
 option(CHAM_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
-
 option(CHAM_BUILD_GUI "Build the Qt Widgets GUI (needs Qt5 or Qt6)" OFF)
-
 
 add_library(cham_options INTERFACE)
 
@@ -78,6 +76,8 @@ if(CHAM_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
 endif()
+
+# ---- GUI (Qt Widgets), optional: cmake -S . -B build -DCHAM_BUILD_GUI=ON ----
 if(CHAM_BUILD_GUI)
     find_package(Qt6 COMPONENTS Widgets QUIET)
     if(NOT Qt6_FOUND)
@@ -91,6 +91,7 @@ if(CHAM_BUILD_GUI)
         src/web/main_window.cpp
         include/cham/web/main_window.hpp)
 
+    # the GUI uses the same libraries as the CLI (no copied sources)
     target_include_directories(cham_gui PRIVATE include)
     target_compile_features(cham_gui PRIVATE cxx_std_17)
     target_link_libraries(cham_gui PRIVATE cham_adaptive cham_workload cham_core)
@@ -101,4 +102,3 @@ if(CHAM_BUILD_GUI)
         target_link_libraries(cham_gui PRIVATE Qt5::Widgets)
     endif()
 endif()
-
